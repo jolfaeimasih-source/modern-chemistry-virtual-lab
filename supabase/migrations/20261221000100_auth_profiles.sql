@@ -57,6 +57,9 @@ begin
 end;
 $$;
 
+revoke all on function public.assign_default_app_role() from public, anon, authenticated;
+revoke all on function public.create_profile_for_new_user() from public, anon, authenticated;
+
 drop trigger if exists set_default_role_on_signup on auth.users;
 create trigger set_default_role_on_signup
   before insert on auth.users
