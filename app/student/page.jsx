@@ -1,7 +1,7 @@
 import { requireRole } from '../../lib/auth/guards';
 
 export default async function StudentPage() {
-  const claims = await requireRole(['student', 'teacher', 'admin']);
+  const claims = await requireRole(['student']);
   return (
     <main className="workspace">
       <header className="workspace-header"><span className="eyebrow">VIRTUAL LAB</span><h1>آزمایشگاه دانش‌آموز</h1><p>خوش آمدید، {claims.email}</p></header>
