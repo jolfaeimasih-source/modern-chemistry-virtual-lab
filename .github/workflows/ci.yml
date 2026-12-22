@@ -24,3 +24,17 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_build_placeholder
+
+  database-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: v2.stable
+      - name: Start local Supabase services
+        run: supabase start -x studio,analytics,vector,edge-runtime,storage-api,imgproxy,inbucket
+      - name: Run database and RLS tests
+        run: supabase test db
