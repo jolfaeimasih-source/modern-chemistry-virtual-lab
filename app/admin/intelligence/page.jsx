@@ -1,0 +1,62 @@
+import { requireRole } from '../../../lib/auth/guards';
+import { createClient } from '../../../lib/supabase/server';
+
+const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
+
+export default async function IntelligencePage() {
+  const claims = await requireRole(['admin']);
+  const supabase = await createClient();
+  const [agents, tasks, approvals, research, runs] = await Promise.all([
+    supabase.from('ai_agents').select('slug,display_name,category,description,enabled,autonomy_level').order('category'),
+    supabase.from('ai_tasks').select('id,status,title,priority,created_at').order('created_at', { ascending: false }).limit(8),
+    supabase.from('ai_approvals').select('id,action_type,summary,status,created_at').eq('status', 'pending').order('created_at', { ascending: false }).limit(8),
+    supabase.from('ai_market_research').select('id', { count: 'exact', head: true }),
+    supabase.from('ai_agent_runs').select('id', { count: 'exact', head: true }),
+  ]);
+  const errors = [agents.error,tasks.error,approvals.error,research.error,runs.error].filter(Boolean);
+  const agentRows = agents.data ?? [];
+  const taskRows = tasks.data ?? [];
+  const pending = approvals.data ?? [];
+  const statusLabel = {queued:'در صف',planning:'در حال برنامه‌ریزی',running:'در حال اجرا',waiting_approval:'منتظر تأیید',succeeded:'موفق',failed:'ناموفق',cancelled:'لغوشده'};
+
+  return (
+    <main className="workspace intelligence-shell">
+      <header className="workspace-header">
+        <span className="eyebrow">MODERN SHIMI · CENTRAL INTELLIGENCE</span>
+        <h1>مرکز کنترل هوش مرکزی</h1>
+        <p>خوش آمدید، {claims.email}. وضعیت عامل‌ها، وظایف، تحقیقات و تأییدهای مدیریتی در این بخش نمایش داده می‌شود.</p>
+      </header>
+      <section className="intelligence-policy-grid">
+        <article className="intelligence-policy-card"><span>سطح استقلال</span><strong>خودکارِ تحت نظارت</strong><p>تحقیق، تحلیل و برنامه‌ریزی خودکار؛ عملیات مهم فقط پس از تأیید مدیر مجاز.</p></article>
+        <article className="intelligence-policy-card"><span>محدوده تحقیقات بازار</span><strong>ایران با پوشش جهانی</strong><p>اولویت جمع‌آوری و اعتبارسنجی داده‌ها با بازار ایران است.</p></article>
+      </section>
+      {errors.length > 0 && <div className="intelligence-notice">بخشی از اطلاعات هنوز قابل خواندن نیست. اعمال migration و دسترسی جداول را بررسی کنید.</div>}
+      <section className="intelligence-metrics">
+        <article className="intelligence-metric"><span>عامل‌های تعریف‌شده</span><strong>{number(agentRows.length)}</strong></article>
+        <article className="intelligence-metric"><span>وظایف اخیر</span><strong>{number(taskRows.length)}</strong></article>
+        <article className="intelligence-metric"><span>تأییدهای منتظر</span><strong>{number(pending.length)}</strong></article>
+        <article className="intelligence-metric"><span>سوابق اجرای عامل‌ها</span><strong>{number(runs.count)}</strong></article>
+        <article className="intelligence-metric"><span>یافته‌های تحقیقات بازار</span><strong>{number(research.count)}</strong></article>
+      </section>
+      <section className="intelligence-section">
+        <div className="intelligence-section-heading"><div><span className="eyebrow">SPECIALIST AGENTS</span><h2>عامل‌های تخصصی</h2></div><span className="intelligence-muted">تعریف اولیه؛ اجرای مدل در فاز بعدی</span></div>
+        <div className="intelligence-agent-grid">
+          {agentRows.map((agent) => <article className="intelligence-agent-card" key={agent.slug}>
+            <div className="intelligence-agent-top"><span className="intelligence-agent-category">{agent.category}</span><span className={agent.enabled ? 'intelligence-state is-enabled' : 'intelligence-state'}>{agent.enabled ? 'فعال در فهرست' : 'غیرفعال'}</span></div>
+            <h3>{agent.display_name}</h3><p>{agent.description}</p>
+            <small>سطح اختیار: {agent.autonomy_level === 'supervised' ? 'تحت نظارت' : agent.autonomy_level === 'high' ? 'بالا' : 'پیشنهادی'}</small>
+          </article>)}
+        </div>
+      </section>
+      <section className="intelligence-two-columns">
+        <div className="intelligence-section"><div className="intelligence-section-heading"><div><span className="eyebrow">APPROVAL QUEUE</span><h2>در انتظار تأیید مدیر</h2></div></div>
+          {pending.length === 0 ? <p className="intelligence-empty">در حال حاضر موردی برای تأیید ثبت نشده است.</p> : pending.map((item) => <article className="intelligence-list-row" key={item.id}><div><strong>{item.summary}</strong><small>{item.action_type}</small></div><span className="intelligence-state is-pending">نیازمند بررسی</span></article>)}
+        </div>
+        <div className="intelligence-section"><div className="intelligence-section-heading"><div><span className="eyebrow">TASK MONITOR</span><h2>آخرین وظایف</h2></div></div>
+          {taskRows.length === 0 ? <p className="intelligence-empty">هنوز وظیفه‌ای به هسته مرکزی ارسال نشده است.</p> : taskRows.map((item) => <article className="intelligence-list-row" key={item.id}><div><strong>{item.title}</strong><small>{new Date(item.created_at).toLocaleString('fa-IR')}</small></div><span className="intelligence-state">{statusLabel[item.status] ?? item.status}</span></article>)}
+        </div>
+      </section>
+      <footer className="intelligence-footer"><strong>حاکمیت و امنیت</strong><p>این نسخه داشبورد نظارتی و رجیستری عامل‌ها را فراهم می‌کند. خرید، پرداخت، تغییر قیمت، ارسال سفارش یا عملیات فیزیکی آزمایشگاهی اجرا نمی‌شود.</p></footer>
+    </main>
+  );
+}
