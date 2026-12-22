@@ -232,7 +232,7 @@ export default function OrganizationsWorkspace() {
                 </select>
               </div>
               {selectedOrganization && <>
-                <p>نقش شما: <strong>{selectedOrganization.member_role}</strong> · وضعیت سازمان: {selectedOrganization.status}</p>
+                <p>نقش شما: <strong>{selectedOrganization.member_role === 'owner' ? 'مالک سازمان' : selectedOrganization.member_role}</strong> · وضعیت سازمان: {selectedOrganization.status === 'pending' ? 'در انتظار تأیید' : selectedOrganization.status === 'active' ? 'فعال' : 'تعلیق‌شده'}</p>
                 <Link className="submit" href={`/organizations/${selectedOrganization.id}`}>ورود به فضای سازمانی</Link>
               </>}
             </>}
