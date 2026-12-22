@@ -35,3 +35,16 @@
 .intelligence-notice{padding:13px 16px;border:1px solid #79633a;background:#302818;color:#ffe0a0;border-radius:12px;font-size:13px}
 @media(max-width:900px){.intelligence-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.intelligence-agent-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.intelligence-policy-grid,.intelligence-agent-grid,.intelligence-two-columns{grid-template-columns:1fr}.intelligence-section-heading{align-items:flex-start;flex-direction:column}.intelligence-list-row{align-items:flex-start;flex-direction:column}}
+
+
+/* Global administrator organization review */
+.admin-organization-list{display:grid;gap:14px;margin-top:20px}
+.admin-organization{align-items:flex-start;justify-content:space-between;gap:24px;padding:20px;border:1px solid var(--line);border-radius:16px;background:#0b2130}
+.admin-organization h3{margin:0 0 8px;font-size:19px;color:var(--text)}
+.admin-organization p{margin:5px 0;font-size:13px;line-height:1.8}
+.admin-actions{display:grid;gap:10px;min-width:230px;max-width:320px}
+.admin-actions form{display:grid;gap:8px}
+.admin-actions input{width:100%;padding:11px 12px;border:1px solid #2b4b5c;border-radius:10px;background:#091c29;color:var(--text)}
+.secondary-button{width:100%;border:1px solid #80545a;border-radius:11px;background:#3a2028;color:#ffd2d2;font-weight:700;padding:12px;cursor:pointer}
+.muted{color:var(--muted)}
+@media(max-width:700px){.admin-organization{flex-direction:column}.admin-actions{width:100%;max-width:none;min-width:0}}
