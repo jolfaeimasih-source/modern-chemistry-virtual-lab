@@ -99,9 +99,22 @@ create trigger add_organization_creator_as_owner
 after insert on public.organizations
 for each row execute function private.add_organization_creator_as_owner();
 
+create or replace function private.set_organization_updated_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  new.updated_at := now();
+  return new;
+end;
+$;
+
+revoke all on function private.set_organization_updated_at() from public, anon, authenticated;
+
 create trigger set_organizations_updated_at
 before update on public.organizations
-for each row execute function public.set_updated_at();
+for each row execute function private.set_organization_updated_at();
 
 alter table public.organizations enable row level security;
 alter table public.organization_members enable row level security;
