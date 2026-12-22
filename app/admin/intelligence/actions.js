@@ -53,7 +53,7 @@ export async function processLocalIntelligenceTask(formData) {
     `عنوان: ${task.title}`,
     task.description ? `شرح: ${task.description}` : '',
     `ورودی ساخت‌یافته: ${JSON.stringify(task.input_payload ?? {})}`,
-  ].filter(Boolean).join('\\n').slice(0, 12000);
+  ].filter(Boolean).join('\n').slice(0, 12000);
 
   let outputText = '';
   let failureCode = null;
