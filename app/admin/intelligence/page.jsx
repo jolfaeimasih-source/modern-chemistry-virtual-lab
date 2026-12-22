@@ -4,7 +4,21 @@ import { enqueueIntelligenceTask, processLocalIntelligenceTask } from './actions
 
 const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
 
-export default async function IntelligencePage() {
+const notices = {
+  task_queued: 'وظیفه با موفقیت در صف ثبت شد.',
+  task_completed: 'پردازش محلی با موفقیت انجام شد و نتیجه ذخیره شد.',
+  invalid: 'اطلاعات وظیفه معتبر نیست. عنوان و نوع وظیفه را بررسی کنید.',
+  enqueue: 'ثبت وظیفه در صف انجام نشد. دسترسی و وضعیت پایگاه داده را بررسی کنید.',
+  claim: 'این وظیفه دیگر در صف آماده اجرا نیست یا دسترسی لازم وجود ندارد.',
+  local_config: 'تنظیمات اتصال مدل محلی معتبر نیست.',
+  ollama_model_missing: 'مدل محلی پیدا نشد. ابتدا دانلود مدل را کامل کنید.',
+  ollama_unavailable: 'موتور Ollama در دسترس نیست یا زمان پاسخ‌گویی تمام شد. موتور محلی را اجرا و دوباره تلاش کنید.',
+  ollama_empty_response: 'مدل محلی پاسخ متنی برنگرداند.',
+  finish: 'پاسخ مدل دریافت شد، اما ثبت نتیجه در پایگاه داده کامل نشد.',
+};
+
+export default async function IntelligencePage({ searchParams }) {
+  const params = await searchParams;
   const claims = await requireRole(['admin']);
   const supabase = await createClient();
   const [agents, tasks, approvals, research, runs, taskRuns] = await Promise.all([
@@ -21,6 +35,9 @@ export default async function IntelligencePage() {
   const pending = approvals.data ?? [];
   const taskErrors = taskRuns.data ?? [];
   const statusLabel = {queued:'در صف',planning:'در حال برنامه‌ریزی',running:'در حال اجرا',waiting_approval:'منتظر تأیید',succeeded:'موفق',failed:'ناموفق',cancelled:'لغوشده'};
+  const noticeKey = String(params?.task_error ?? params?.task_queued ?? params?.task_completed ?? '');
+  const noticeText = notices[noticeKey];
+  const isSuccess = noticeKey === 'task_queued' || noticeKey === 'task_completed';
 
   return (
     <main className="workspace intelligence-shell">
@@ -33,6 +50,7 @@ export default async function IntelligencePage() {
         <article className="intelligence-policy-card"><span>سطح استقلال</span><strong>خودکارِ تحت نظارت</strong><p>تحقیق، تحلیل و برنامه‌ریزی خودکار؛ عملیات مهم فقط پس از تأیید مدیر مجاز.</p></article>
         <article className="intelligence-policy-card"><span>محدوده تحقیقات بازار</span><strong>ایران با پوشش جهانی</strong><p>اولویت جمع‌آوری و اعتبارسنجی داده‌ها با بازار ایران است.</p></article>
       </section>
+      {noticeText && <div className={isSuccess ? 'intelligence-notice is-success' : 'intelligence-notice'} role="status">{noticeText}</div>}
       {errors.length > 0 && <div className="intelligence-notice">بخشی از اطلاعات هنوز قابل خواندن نیست. اعمال migration و دسترسی جداول را بررسی کنید.</div>}
       <section className="intelligence-metrics">
         <article className="intelligence-metric"><span>عامل‌های تعریف‌شده</span><strong>{number(agentRows.length)}</strong></article>
@@ -51,10 +69,10 @@ export default async function IntelligencePage() {
           <label>اولویت<select name="priority" defaultValue="3"><option value="1">۱ · بالا</option><option value="2">۲</option><option value="3">۳ · معمولی</option><option value="4">۴</option><option value="5">۵ · پایین</option></select></label>
           <button type="submit" className="button-primary">افزودن به صف</button>
         </form>
-        <p className="intelligence-muted">این نسخه فقط وظیفه را با وضعیت «در صف» ثبت می‌کند؛ اجرا، مدل زبانی و ابزارهای بیرونی هنوز فعال نیستند.</p>
+        <p className="intelligence-muted">پس از ثبت وظیفه، گزینه «پردازش محلی» آن را با مدل Qwen از طریق Ollama روی همین دستگاه اجرا می‌کند. برای این کار باید Ollama و برنامهٔ مدرن شیمی روی یک لپ‌تاپ در حال اجرا باشند.</p>
       </section>
       <section className="intelligence-section">
-        <div className="intelligence-section-heading"><div><span className="eyebrow">SPECIALIST AGENTS</span><h2>عامل‌های تخصصی</h2></div><span className="intelligence-muted">تعریف اولیه؛ اجرای مدل در فاز بعدی</span></div>
+        <div className="intelligence-section-heading"><div><span className="eyebrow">SPECIALIST AGENTS</span><h2>عامل‌های تخصصی</h2></div><span className="intelligence-muted">عامل‌های تعریف‌شده برای توسعه تدریجی</span></div>
         <div className="intelligence-agent-grid">
           {agentRows.map((agent) => <article className="intelligence-agent-card" key={agent.slug}>
             <div className="intelligence-agent-top"><span className="intelligence-agent-category">{agent.category}</span><span className={agent.enabled ? 'intelligence-state is-enabled' : 'intelligence-state'}>{agent.enabled ? 'فعال در فهرست' : 'غیرفعال'}</span></div>
@@ -76,14 +94,14 @@ export default async function IntelligencePage() {
                 <small>{new Date(item.created_at).toLocaleString('fa-IR')} · اولویت {item.priority}</small>
                 {item.status === 'succeeded' && item.result_payload?.text && <p className="intelligence-task-result">{item.result_payload.text}</p>}
                 {failure && <p className="intelligence-notice">خطا: {failure.error_message || failure.error_code}</p>}
-                {item.status === 'queued' && <form action={processLocalIntelligenceTask}><input type="hidden" name="task_id" value={item.id} /><button type="submit" className="button-primary">پردازش محلی</button></form>}
+                {item.status === 'queued' && <form action={processLocalIntelligenceTask}><input type="hidden" name="task_id" value={item.id} /><button type="submit" className="button-primary">پردازش محلی با Qwen</button></form>}
               </div>
               <span className="intelligence-state">{statusLabel[item.status] ?? item.status}</span>
             </article>;
           })}
         </div>
       </section>
-      <footer className="intelligence-footer"><strong>حاکمیت و امنیت</strong><p>این نسخه داشبورد نظارتی و رجیستری عامل‌ها را فراهم می‌کند. خرید، پرداخت، تغییر قیمت، ارسال سفارش یا عملیات فیزیکی آزمایشگاهی اجرا نمی‌شود.</p></footer>
+      <footer className="intelligence-footer"><strong>حاکمیت و امنیت</strong><p>پردازش مدل زبانی در این مسیر فقط به Ollama محلی متصل است. خرید، پرداخت، تغییر قیمت، ارسال سفارش یا عملیات فیزیکی آزمایشگاهی بدون گردش تأیید مستقل اجرا نمی‌شود.</p></footer>
     </main>
   );
 }
