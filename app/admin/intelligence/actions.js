@@ -75,7 +75,7 @@ export async function processLocalIntelligenceTask(formData) {
         options: { temperature: 0.2, num_predict: 900 },
         keep_alive: '5m',
       }),
-      signal: AbortSignal.timeout(120000),
+      signal: AbortSignal.timeout(300000),
       cache: 'no-store',
     });
     if (!response.ok) {
