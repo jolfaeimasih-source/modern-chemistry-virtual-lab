@@ -70,9 +70,9 @@ export default function LoginForm() {
           {mode === 'signup' && <div className="field"><label htmlFor="fullName">نام و نام خانوادگی</label><input id="fullName" autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)} required minLength={2} placeholder="نام شما"/></div>}
           <div className="field"><label htmlFor="email">ایمیل</label><input id="email" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} required placeholder="name@example.com" dir="ltr"/></div>
           <div className="field"><label htmlFor="password">رمز عبور</label><input id="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e=>setPassword(e.target.value)} required minLength={8} placeholder="حداقل ۸ کاراکتر" dir="ltr"/></div>
-          <button className="submit" type="submit" disabled={busy}>{busy ? 'لطفاً صبر کنید…' : mode === 'login' ? 'ورود به آزمایشگاه' : 'ایجاد حساب دانش‌آموزی'}</button>
+          <button className="submit" type="submit" disabled={busy}>{busy ? 'لطفاً صبر کنید…' : mode === 'login' ? 'ورود به آزمایشگاه' : 'ایجاد حساب شخصی'}</button>
         </form>
-        <p className="fine-print">با ثبت‌نام، حساب شما به‌صورت پیش‌فرض با نقش دانش‌آموز ساخته می‌شود. نقش مدرس و مدیر فقط توسط مدیر سامانه قابل تخصیص است.</p>
+        <p className="fine-print">با ثبت‌نام، حساب شما به‌صورت پیش‌فرض با نقش کاربر شخصی ساخته می‌شود. نقش مدرس و مدیر فقط توسط مدیر سامانه قابل تخصیص است.</p>
       </section>
     </main>
   );
