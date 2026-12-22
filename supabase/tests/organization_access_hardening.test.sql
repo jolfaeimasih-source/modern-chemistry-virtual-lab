@@ -70,11 +70,11 @@ select is((select count(*)::int from public.ai_tasks where title = 'CI queued ta
 
 select is(jsonb_typeof(public.claim_ai_task((select id from public.ai_tasks where title = 'CI queued task'))), 'object', 'admin can atomically claim an AI task');
 select is((select status from public.ai_tasks where title = 'CI queued task'), 'running', 'claimed task moves to running');
-select lives_ok($ select public.finish_ai_task(
-  (select id from public.ai_tasks where title = 'CI queued task'),
-  (select id from public.ai_agent_runs where task_id = (select id from public.ai_tasks where title = 'CI queued task') and status = 'running' order by created_at desc limit 1),
-  true, '{"text":"local result"}'::jsonb, null, null
-) $, 'admin can finish a running AI task');
+select lives_ok('select public.finish_ai_task(
+  (select id from public.ai_tasks where title = ''CI queued task''),
+  (select id from public.ai_agent_runs where task_id = (select id from public.ai_tasks where title = ''CI queued task'') and status = ''running'' order by created_at desc limit 1),
+  true, ''{"text":"local result"}''::jsonb, null, null
+)', 'admin can finish a running AI task');
 select is((select result_payload ->> 'text' from public.ai_tasks where title = 'CI queued task'), 'local result', 'task result is stored for the dashboard');
 
 reset role;
