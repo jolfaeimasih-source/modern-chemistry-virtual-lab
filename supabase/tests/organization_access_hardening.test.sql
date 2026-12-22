@@ -1,6 +1,6 @@
 begin;
 
-select plan(17);
+select plan(22);
 
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data)
 values
@@ -68,11 +68,21 @@ select is((select count(*)::int from public.organization_review_events where org
 select lives_ok($$ select public.enqueue_ai_task('market_analysis', 'CI queued task') $$, 'global admin can enqueue a task');
 select is((select count(*)::int from public.ai_tasks where title = 'CI queued task' and requested_by = '10000000-0000-4000-8000-000000000002'), 1, 'enqueued task is attributed to the requesting admin');
 
+select is(jsonb_typeof(public.claim_ai_task((select id from public.ai_tasks where title = 'CI queued task'))), 'object', 'admin can atomically claim an AI task');
+select is((select status from public.ai_tasks where title = 'CI queued task'), 'running', 'claimed task moves to running');
+select lives_ok($ select public.finish_ai_task(
+  (select id from public.ai_tasks where title = 'CI queued task'),
+  (select id from public.ai_agent_runs where task_id = (select id from public.ai_tasks where title = 'CI queued task') and status = 'running' order by created_at desc limit 1),
+  true, '{"text":"local result"}'::jsonb, null, null
+) $, 'admin can finish a running AI task');
+select is((select result_payload ->> 'text' from public.ai_tasks where title = 'CI queued task'), 'local result', 'task result is stored for the dashboard');
+
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000004', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000004","role":"authenticated","email":"student@example.test","app_metadata":{"role":"student"}}', true);
-select throws_ok($$ select public.enqueue_ai_task('market_analysis', 'Unauthorized task') $$, '42501', 'Global administrator access required', 'non-admin cannot enqueue AI tasks');
+select throws_ok($ select public.enqueue_ai_task('market_analysis', 'Unauthorized task') $, '42501', 'Global administrator access required', 'non-admin cannot enqueue AI tasks');
+select throws_ok($ select public.claim_ai_task('50000000-0000-4000-8000-000000000001') $, '42501', 'Global administrator access required', 'non-admin cannot claim AI tasks');
 
 select * from finish();
 rollback;
