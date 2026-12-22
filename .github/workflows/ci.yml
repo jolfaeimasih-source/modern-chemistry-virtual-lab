@@ -61,4 +61,5 @@ jobs:
           if ($start -notmatch '\$env:OLLAMA_MODELS\s*=\s*\$models') { throw 'Ollama server is not configured to use local-ai/models.' }
           if ($download -notmatch 'ollama pull \$model') { throw 'The model download command is missing.' }
           if ($download -notmatch 'Get-ChildItem -LiteralPath \$models') { throw 'The downloader does not verify model files in local-ai/models.' }
-          if (git check-ignore -q local-ai/models/ci-probe.gguf) { } else { throw 'Model weights are not ignored by Git.' }
+          git check-ignore -q local-ai/models/ci-probe.gguf
+          if ($LASTEXITCODE -ne 0) { throw 'Model weights are not ignored by Git.' }
