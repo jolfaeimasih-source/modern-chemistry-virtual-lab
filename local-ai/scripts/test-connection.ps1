@@ -11,4 +11,5 @@ $result = Invoke-RestMethod 'http://127.0.0.1:11434/api/chat' -Method Post -Cont
   options = @{ num_predict=24; temperature=0 }
 } | ConvertTo-Json -Depth 6)
 if (-not $result.message.content) { throw 'Ollama returned no assistant text.' }
+Write-Host 'Connection test passed against the local Ollama server.'
 Write-Host "Model responded: $($result.message.content)"
