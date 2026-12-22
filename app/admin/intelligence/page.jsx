@@ -1,5 +1,6 @@
 import { requireRole } from '../../../lib/auth/guards';
 import { createClient } from '../../../lib/supabase/server';
+import { enqueueIntelligenceTask } from './actions';
 
 const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
 
@@ -37,6 +38,18 @@ export default async function IntelligencePage() {
         <article className="intelligence-metric"><span>تأییدهای منتظر</span><strong>{number(pending.length)}</strong></article>
         <article className="intelligence-metric"><span>سوابق اجرای عامل‌ها</span><strong>{number(runs.count)}</strong></article>
         <article className="intelligence-metric"><span>یافته‌های تحقیقات بازار</span><strong>{number(research.count)}</strong></article>
+      </section>
+      <section className="intelligence-section">
+        <div className="intelligence-section-heading"><div><span className="eyebrow">NEW TASK</span><h2>ثبت وظیفه برای صف اجرا</h2></div></div>
+        <form action={enqueueIntelligenceTask} className="intelligence-task-form">
+          <label>نوع وظیفه<input name="task_type" required minLength={2} maxLength={80} placeholder="market_analysis" /></label>
+          <label>عنوان<input name="title" required minLength={2} maxLength={200} /></label>
+          <label>شرح<textarea name="description" rows={3} /></label>
+          <label>عامل پیشنهادی<select name="assigned_agent"><option value="">انتخاب هنگام برنامه‌ریزی</option>{agentRows.filter((agent) => agent.enabled).map((agent) => <option key={agent.slug} value={agent.slug}>{agent.display_name}</option>)}</select></label>
+          <label>اولویت<select name="priority" defaultValue="3"><option value="1">۱ · بالا</option><option value="2">۲</option><option value="3">۳ · معمولی</option><option value="4">۴</option><option value="5">۵ · پایین</option></select></label>
+          <button type="submit" className="button-primary">افزودن به صف</button>
+        </form>
+        <p className="intelligence-muted">این نسخه فقط وظیفه را با وضعیت «در صف» ثبت می‌کند؛ اجرا، مدل زبانی و ابزارهای بیرونی هنوز فعال نیستند.</p>
       </section>
       <section className="intelligence-section">
         <div className="intelligence-section-heading"><div><span className="eyebrow">SPECIALIST AGENTS</span><h2>عامل‌های تخصصی</h2></div><span className="intelligence-muted">تعریف اولیه؛ اجرای مدل در فاز بعدی</span></div>
