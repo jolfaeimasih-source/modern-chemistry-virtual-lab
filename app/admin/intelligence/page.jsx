@@ -1,5 +1,6 @@
 import { requireRole } from '../../../lib/auth/guards';
 import { createClient } from '../../../lib/supabase/server';
+import { enqueueIntelligenceTask } from './actions';
 
 const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
 
