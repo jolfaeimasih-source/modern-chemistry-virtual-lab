@@ -1,6 +1,6 @@
 begin;
 
-select plan(14);
+select plan(17);
 
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data)
 values
@@ -64,6 +64,15 @@ select throws_ok($$ insert into public.organization_review_events (organization_
 select throws_ok($$ update public.organizations set status = 'active' where id = '20000000-0000-4000-8000-000000000003' $$, '42501', 'permission denied for table organizations', 'global admin cannot bypass the review RPC with a direct status update');
 select is((select organization_status from public.review_organization('20000000-0000-4000-8000-000000000003', 'active', 'approved in test')), 'active', 'admin review RPC performs a valid transition');
 select is((select count(*)::int from public.organization_review_events where organization_id = '20000000-0000-4000-8000-000000000003'), 1, 'validated RPC writes exactly one audit event');
+
+select lives_ok($ select public.enqueue_ai_task('market_analysis', 'CI queued task') $, 'global admin can enqueue a task');
+select is((select count(*)::int from public.ai_tasks where title = 'CI queued task' and requested_by = '10000000-0000-4000-8000-000000000002'), 1, 'enqueued task is attributed to the requesting admin');
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000004', true);
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000004","role":"authenticated","email":"student@example.test","app_metadata":{"role":"student"}}', true);
+select throws_ok($ select public.enqueue_ai_task('market_analysis', 'Unauthorized task') $, '42501', 'Global administrator access required', 'non-admin cannot enqueue AI tasks');
 
 select * from finish();
 rollback;
