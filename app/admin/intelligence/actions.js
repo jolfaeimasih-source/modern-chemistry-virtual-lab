@@ -31,20 +31,14 @@ export async function enqueueIntelligenceTask(formData) {
 export async function processIntelligenceTask(formData) {
   await requireRole(['admin']);
   const taskId = String(formData.get('task_id') ?? '');
-  if (!/^[0-9a-f-]{36}$/i.test(taskId)) {
-    redirect('/admin/intelligence?task_error=invalid');
-  }
+  if (!/^[0-9a-f-]{36}$/i.test(taskId)) redirect('/admin/intelligence?task_error=invalid');
 
   const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
-    redirect('/admin/intelligence?task_error=provider_config');
-  }
+  if (!apiKey) redirect('/admin/intelligence?task_error=provider_config');
   const model = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
   const supabase = await createClient();
   const { data: task, error: claimError } = await supabase.rpc('claim_ai_task', { target_task_id: taskId });
-  if (claimError || !task?.run_id) {
-    redirect('/admin/intelligence?task_error=claim');
-  }
+  if (claimError || !task?.run_id) redirect('/admin/intelligence?task_error=claim');
 
   const prompt = [
     `نوع وظیفه: ${task.task_type}`,
@@ -53,13 +47,14 @@ export async function processIntelligenceTask(formData) {
     `ورودی ساخت‌یافته: ${JSON.stringify(task.input_payload ?? {})}`,
   ].filter(Boolean).join('\\n');
 
+  let outputText = '';
+  let failureCode = null;
+  let failureMessage = null;
+  let providerModel = model;
   try {
     const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model,
         temperature: 0.2,
@@ -75,60 +70,51 @@ export async function processIntelligenceTask(formData) {
       signal: AbortSignal.timeout(60000),
       cache: 'no-store',
     });
-
     if (!response.ok) {
-      const code = response.status === 429 ? 'groq_rate_limited' : `groq_http_${response.status}`;
-      const message = response.status === 429
+      failureCode = response.status === 429 ? 'groq_rate_limited' : `groq_http_${response.status}`;
+      failureMessage = response.status === 429
         ? 'Groq rate limit reached. Retry after the provider limit resets.'
         : `Groq request failed with HTTP ${response.status}.`;
-      await supabase.rpc('finish_ai_task', {
-        target_task_id: taskId,
-        target_run_id: task.run_id,
-        succeeded: false,
-        output: {},
-        failure_code: code,
-        failure_message: message,
-      });
-      redirect('/admin/intelligence?task_error=provider');
+    } else {
+      const payload = await response.json();
+      const text = payload?.choices?.[0]?.message?.content;
+      if (typeof text !== 'string' || !text.trim()) {
+        failureCode = 'groq_empty_response';
+        failureMessage = 'Groq returned no text content.';
+      } else {
+        outputText = text.slice(0, 12000);
+        providerModel = payload.model || model;
+      }
     }
-
-    const payload = await response.json();
-    const text = payload?.choices?.[0]?.message?.content;
-    if (typeof text !== 'string' || !text.trim()) {
-      await supabase.rpc('finish_ai_task', {
-        target_task_id: taskId,
-        target_run_id: task.run_id,
-        succeeded: false,
-        output: {},
-        failure_code: 'groq_empty_response',
-        failure_message: 'Groq returned no text content.',
-      });
-      redirect('/admin/intelligence?task_error=provider');
-    }
-
-    const { error: finishError } = await supabase.rpc('finish_ai_task', {
-      target_task_id: taskId,
-      target_run_id: task.run_id,
-      succeeded: true,
-      output: {
-        text: text.slice(0, 12000),
-        provider: 'groq',
-        model: payload.model || model,
-        generated_at: new Date().toISOString(),
-      },
-      failure_code: null,
-      failure_message: null,
-    });
-    redirect(finishError ? '/admin/intelligence?task_error=finish' : '/admin/intelligence?task_completed=1');
   } catch {
+    failureCode = 'groq_network_error';
+    failureMessage = 'Groq could not be reached or the request timed out.';
+  }
+
+  if (failureCode) {
     await supabase.rpc('finish_ai_task', {
       target_task_id: taskId,
       target_run_id: task.run_id,
       succeeded: false,
       output: {},
-      failure_code: 'groq_network_error',
-      failure_message: 'Groq could not be reached or the request timed out.',
+      failure_code: failureCode,
+      failure_message: failureMessage,
     });
-    redirect('/admin/intelligence?task_error=network');
+    redirect(`/admin/intelligence?task_error=${failureCode}`);
   }
+
+  const { error: finishError } = await supabase.rpc('finish_ai_task', {
+    target_task_id: taskId,
+    target_run_id: task.run_id,
+    succeeded: true,
+    output: {
+      text: outputText,
+      provider: 'groq',
+      model: providerModel,
+      generated_at: new Date().toISOString(),
+    },
+    failure_code: null,
+    failure_message: null,
+  });
+  redirect(finishError ? '/admin/intelligence?task_error=finish' : '/admin/intelligence?task_completed=1');
 }
