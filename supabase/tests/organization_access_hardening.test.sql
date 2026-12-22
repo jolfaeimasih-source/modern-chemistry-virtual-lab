@@ -33,13 +33,13 @@ select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-0000000
 select is((select count(*)::int from public.organizations), 3, 'member can still see own organization status after suspension');
 select is((select count(*)::int from public.organization_members where organization_id = '20000000-0000-4000-8000-000000000001'), 3, 'active organization member can read membership roster');
 select is((select count(*)::int from public.organization_members where organization_id = '20000000-0000-4000-8000-000000000002'), 1, 'suspended organization member can read only own membership row');
-select throws_ok($$ select * from public.create_organization_invitation('20000000-0000-4000-8000-000000000002', 'new@example.test', 'student') $$, 'P0001', 'suspended organization cannot issue invitations');
-select throws_ok($$ insert into public.organization_members (organization_id, user_id, member_role) values ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000005', 'student') $$, '42501', 'direct member insertion is denied');
+select throws_ok($$ select * from public.create_organization_invitation('20000000-0000-4000-8000-000000000002', 'new@example.test', 'student') $$, 'P0001', 'Organization is not active', 'suspended organization cannot issue invitations');
+select throws_ok($$ insert into public.organization_members (organization_id, user_id, member_role) values ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000005', 'student') $$, '42501', 'permission denied for table organization_members', 'direct member insertion is denied');
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated","email":"orgadmin@example.test","app_metadata":{"role":"student"}}', true);
-select throws_ok($$ update public.organization_members set member_role = 'owner' where organization_id = '20000000-0000-4000-8000-000000000001' and user_id = '10000000-0000-4000-8000-000000000004' $$, '42501', 'organization admin cannot promote a member to owner');
-select throws_ok($$ select * from public.create_organization_invitation('20000000-0000-4000-8000-000000000001', 'new-admin@example.test', 'org_admin') $$, 'P0001', 'organization admin cannot grant org_admin role');
+select throws_ok($$ update public.organization_members set member_role = 'owner' where organization_id = '20000000-0000-4000-8000-000000000001' and user_id = '10000000-0000-4000-8000-000000000004' $$, '42501', 'new row violates row-level security policy for table "organization_members"', 'organization admin cannot promote a member to owner');
+select throws_ok($$ select * from public.create_organization_invitation('20000000-0000-4000-8000-000000000001', 'new-admin@example.test', 'org_admin') $$, 'P0001', 'Organization administrators cannot assign this role', 'organization admin cannot grant org_admin role');
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","email":"owner@example.test","app_metadata":{"role":"student"}}', true);
@@ -53,14 +53,15 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000005', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000005","role":"authenticated","email":"invitee@example.test","app_metadata":{"role":"student"}}', true);
 select is(public.accept_organization_invitation('40000000-0000-4000-8000-000000000001'), null::uuid, 'expired invitation returns a committed null result');
+reset role;
 select is((select invitation_status from public.organization_invitations where id = '30000000-0000-4000-8000-000000000001'), 'expired', 'expired invitation status is persisted');
 
-reset role;
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated","email":"admin@example.test","app_metadata":{"role":"admin"}}', true);
-select throws_ok($$ insert into public.organization_review_events (organization_id, actor_user_id, action, previous_status, new_status) values ('20000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000002', 'approved', 'pending', 'active') $$, '42501', 'global admin cannot insert audit rows directly');
-select throws_ok($$ update public.organizations set status = 'active' where id = '20000000-0000-4000-8000-000000000003' $$, '42501', 'global admin cannot bypass the review RPC with a direct status update');
+select throws_ok($$ insert into public.organization_review_events (organization_id, actor_user_id, action, previous_status, new_status) values ('20000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000002', 'approved', 'pending', 'active') $$, '42501', 'permission denied for table organization_review_events', 'global admin cannot insert audit rows directly');
+select throws_ok($$ update public.organizations set status = 'active' where id = '20000000-0000-4000-8000-000000000003' $$, '42501', 'permission denied for table organizations', 'global admin cannot bypass the review RPC with a direct status update');
 select is((select organization_status from public.review_organization('20000000-0000-4000-8000-000000000003', 'active', 'approved in test')), 'active', 'admin review RPC performs a valid transition');
 select is((select count(*)::int from public.organization_review_events where organization_id = '20000000-0000-4000-8000-000000000003'), 1, 'validated RPC writes exactly one audit event');
 
