@@ -40,7 +40,7 @@ export default function OrganizationsWorkspace() {
   const [error, setError] = useState(false);
 
   const selectedOrganization = organizations.find((item) => item.id === selectedId);
-  const canManageMembers = ['owner', 'org_admin'].includes(selectedOrganization?.member_role);
+  const canManageMembers = selectedOrganization?.status === 'active' && ['owner', 'org_admin'].includes(selectedOrganization?.member_role);
 
   async function loadOrganizations() {
     const supabase = createClient();
@@ -232,7 +232,7 @@ export default function OrganizationsWorkspace() {
                 </select>
               </div>
               {selectedOrganization && <>
-                <p>نقش شما: <strong>{selectedOrganization.member_role === 'owner' ? 'مالک سازمان' : selectedOrganization.member_role}</strong> · وضعیت سازمان: {selectedOrganization.status === 'pending' ? 'در انتظار تأیید' : selectedOrganization.status === 'active' ? 'فعال' : 'تعلیق‌شده'}</p>
+                <p>نقش شما: <strong>{selectedOrganization.member_role === 'owner' ? 'مالک سازمان' : selectedOrganization.member_role}</strong> · وضعیت سازمان: {selectedOrganization.status === 'pending' ? 'در انتظار تأیید' : selectedOrganization.status === 'active' ? 'فعال' : selectedOrganization.status === 'rejected' ? 'ردشده' : selectedOrganization.status === 'suspended' ? 'تعلیق‌شده' : 'در انتظار تأیید'}</p>
                 <Link className="submit" href={`/organizations/${selectedOrganization.id}`}>ورود به فضای سازمانی</Link>
               </>}
             </>}

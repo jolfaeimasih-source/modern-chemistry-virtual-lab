@@ -20,10 +20,11 @@ export default function AcceptInvitation({ token }) {
     setError(false);
     try {
       const supabase = createClient();
-      const { error: acceptError } = await supabase.rpc('accept_organization_invitation', {
+      const { data, error: acceptError } = await supabase.rpc('accept_organization_invitation', {
         target_token: token,
       });
       if (acceptError) throw acceptError;
+      if (!data) throw new Error('این دعوت‌نامه منقضی شده یا دیگر معتبر نیست.');
       setMessage('عضویت شما با موفقیت فعال شد. در حال انتقال به فضای سازمانی…');
       window.location.assign('/organizations');
     } catch (err) {
