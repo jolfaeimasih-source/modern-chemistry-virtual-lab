@@ -35,7 +35,13 @@ export default async function IntelligencePage({ searchParams }) {
   const pending = approvals.data ?? [];
   const taskErrors = taskRuns.data ?? [];
   const statusLabel = {queued:'در صف',planning:'در حال برنامه‌ریزی',running:'در حال اجرا',waiting_approval:'منتظر تأیید',succeeded:'موفق',failed:'ناموفق',cancelled:'لغوشده'};
-  const noticeKey = String(params?.task_error ?? params?.task_queued ?? params?.task_completed ?? '');
+  const noticeKey = params?.task_error
+    ? String(params.task_error)
+    : params?.task_queued === '1'
+      ? 'task_queued'
+      : params?.task_completed === '1'
+        ? 'task_completed'
+        : '';
   const noticeText = notices[noticeKey];
   const isSuccess = noticeKey === 'task_queued' || noticeKey === 'task_completed';
 
@@ -69,7 +75,7 @@ export default async function IntelligencePage({ searchParams }) {
           <label>اولویت<select name="priority" defaultValue="3"><option value="1">۱ · بالا</option><option value="2">۲</option><option value="3">۳ · معمولی</option><option value="4">۴</option><option value="5">۵ · پایین</option></select></label>
           <button type="submit" className="button-primary">افزودن به صف</button>
         </form>
-        <p className="intelligence-muted">پس از ثبت وظیفه، گزینه «پردازش محلی» آن را با مدل Qwen از طریق Ollama روی همین دستگاه اجرا می‌کند. برای این کار باید Ollama و برنامهٔ مدرن شیمی روی یک لپ‌تاپ در حال اجرا باشند.</p>
+        <p className="intelligence-muted">پس از ثبت وظیفه، گزینه «پردازش محلی با Qwen» آن را با مدل Qwen از طریق Ollama روی همین دستگاه اجرا می‌کند. برای این کار باید Ollama و برنامهٔ مدرن شیمی روی یک لپ‌تاپ در حال اجرا باشند.</p>
       </section>
       <section className="intelligence-section">
         <div className="intelligence-section-heading"><div><span className="eyebrow">SPECIALIST AGENTS</span><h2>عامل‌های تخصصی</h2></div><span className="intelligence-muted">عامل‌های تعریف‌شده برای توسعه تدریجی</span></div>
