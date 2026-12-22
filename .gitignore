@@ -6,3 +6,9 @@ out/
 .env.*.local
 .DS_Store
 *.log
+
+# Local AI model weights and runtime files (never commit these).
+local-ai/models/**
+!local-ai/models/README.md
+local-ai/engine/*.pid
+local-ai/engine/ollama.*.log

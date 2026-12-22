@@ -17,6 +17,7 @@ migrations=(
   supabase/migrations/20261222154951_guard_organization_status_changes.sql
   supabase/migrations/20261222180000_organization_access_hardening.sql
   supabase/migrations/20261223090000_secure_ai_task_enqueue.sql
+  supabase/migrations/20261223110000_local_model_task_processing.sql
 )
 
 for migration in "${migrations[@]}"; do
