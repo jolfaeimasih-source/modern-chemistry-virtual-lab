@@ -16,4 +16,8 @@ ollama pull $model
 if ($LASTEXITCODE -ne 0) { throw "Model download failed: $model" }
 ollama show $model | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "Model verification failed: $model" }
-Write-Host "Verified local model: $model"
+$modelFiles = Get-ChildItem -LiteralPath $models -File -Recurse -ErrorAction SilentlyContinue
+if (-not $modelFiles) { throw "Model files were not written to the project model directory: $models" }
+$totalBytes = ($modelFiles | Measure-Object -Property Length -Sum).Sum
+if ($totalBytes -lt 1000000000) { throw "Downloaded model data in $models is unexpectedly small ($totalBytes bytes)." }
+Write-Host "Verified local model: $model in $models ($totalBytes bytes)"
