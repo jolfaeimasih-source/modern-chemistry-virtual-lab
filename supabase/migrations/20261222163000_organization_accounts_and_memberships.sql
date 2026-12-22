@@ -121,7 +121,8 @@ alter table public.organization_members enable row level security;
 
 revoke all on table public.organizations from anon, authenticated;
 revoke all on table public.organization_members from anon, authenticated;
-grant select, insert, update on table public.organizations to authenticated;
+grant select, insert on table public.organizations to authenticated;
+grant update (display_name, legal_name, registration_number, country_code, website, description) on table public.organizations to authenticated;
 grant select, insert, update, delete on table public.organization_members to authenticated;
 
 create policy "Organization members can view their organizations"
@@ -130,7 +131,7 @@ using (private.is_organization_member(id));
 
 create policy "Users can create organizations for themselves"
 on public.organizations for insert to authenticated
-with check ((select auth.uid()) = created_by);
+with check ((select auth.uid()) = created_by and status = 'pending');
 
 create policy "Organization admins can update organization details"
 on public.organizations for update to authenticated
