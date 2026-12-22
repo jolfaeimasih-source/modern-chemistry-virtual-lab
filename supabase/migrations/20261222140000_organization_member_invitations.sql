@@ -64,7 +64,7 @@ begin
     raise exception 'A valid email address is required';
   end if;
 
-  if target_role not in ('org_admin', 'lab_manager', 'researcher', 'teacher', 'student', 'staff', 'billing_manager', 'viewer') then
+  if target_role is null or target_role not in ('org_admin', 'lab_manager', 'researcher', 'teacher', 'student', 'staff', 'billing_manager', 'viewer') then
     raise exception 'Invalid organization role';
   end if;
 
@@ -185,7 +185,7 @@ begin
     and m.user_id = actor_id
     and m.membership_status = 'active';
 
-  if actor_role not in ('owner', 'org_admin') then
+  if actor_role is null or actor_role not in ('owner', 'org_admin') then
     raise exception 'You do not have permission to revoke invitations';
   end if;
 
