@@ -1,5 +1,6 @@
 import { requireRole } from '../../../lib/auth/guards';
 import { createClient } from '../../../lib/supabase/server';
+import ProviderTest from './provider-test';
 
 const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
 
@@ -30,6 +31,7 @@ export default async function IntelligencePage() {
         <article className="intelligence-policy-card"><span>سطح استقلال</span><strong>خودکارِ تحت نظارت</strong><p>تحقیق، تحلیل و برنامه‌ریزی خودکار؛ عملیات مهم فقط پس از تأیید مدیر مجاز.</p></article>
         <article className="intelligence-policy-card"><span>محدوده تحقیقات بازار</span><strong>ایران با پوشش جهانی</strong><p>اولویت جمع‌آوری و اعتبارسنجی داده‌ها با بازار ایران است.</p></article>
       </section>
+      <ProviderTest />
       {errors.length > 0 && <div className="intelligence-notice">بخشی از اطلاعات هنوز قابل خواندن نیست. اعمال migration و دسترسی جداول را بررسی کنید.</div>}
       <section className="intelligence-metrics">
         <article className="intelligence-metric"><span>عامل‌های تعریف‌شده</span><strong>{number(agentRows.length)}</strong></article>
