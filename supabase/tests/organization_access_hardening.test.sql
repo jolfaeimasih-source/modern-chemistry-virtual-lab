@@ -81,8 +81,8 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000004', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000004","role":"authenticated","email":"student@example.test","app_metadata":{"role":"student"}}', true);
-select throws_ok($ select public.enqueue_ai_task('market_analysis', 'Unauthorized task') $, '42501', 'Global administrator access required', 'non-admin cannot enqueue AI tasks');
-select throws_ok($ select public.claim_ai_task('50000000-0000-4000-8000-000000000001') $, '42501', 'Global administrator access required', 'non-admin cannot claim AI tasks');
+select throws_ok('select public.enqueue_ai_task(''market_analysis'', ''Unauthorized task'')', '42501', 'Global administrator access required', 'non-admin cannot enqueue AI tasks');
+select throws_ok('select public.claim_ai_task(''50000000-0000-4000-8000-000000000001''::uuid)', '42501', 'Global administrator access required', 'non-admin cannot claim AI tasks');
 
 select * from finish();
 rollback;
