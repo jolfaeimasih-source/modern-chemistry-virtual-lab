@@ -19,6 +19,7 @@ const statusLabels = {
   pending: 'در انتظار تأیید',
   active: 'فعال',
   suspended: 'تعلیق‌شده',
+  rejected: 'ردشده',
 };
 
 const memberStatusLabels = {
@@ -75,6 +76,13 @@ export default async function OrganizationDashboardPage({ params }) {
         <section className="welcome-card" role="status">
           <h2>سازمان در انتظار تأیید است</h2>
           <p>فضای اختصاصی سازمان برای مالک و اعضای مجاز قابل مشاهده است؛ فعال شدن امکانات اجرایی سازمان پس از تأیید مدیر کل سامانه انجام می‌شود.</p>
+        </section>
+      )}
+
+      {organization.status === 'rejected' && (
+        <section className="welcome-card notice error" role="alert">
+          <h2>درخواست سازمان تأیید نشده است</h2>
+          <p>برای پیگیری، با پشتیبانی سامانه تماس بگیرید.</p>
         </section>
       )}
 
