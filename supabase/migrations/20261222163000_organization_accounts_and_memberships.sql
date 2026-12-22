@@ -143,18 +143,44 @@ using (private.is_organization_member(organization_id));
 
 create policy "Organization admins can add members"
 on public.organization_members for insert to authenticated
-with check (private.has_organization_role(organization_id, array['owner', 'org_admin']));
+with check (
+  private.has_organization_role(organization_id, array['owner'])
+  or (
+    private.has_organization_role(organization_id, array['org_admin'])
+    and member_role not in ('owner', 'org_admin')
+  )
+);
 
-create policy "Organization admins can update members"
+create policy "Organization admins can update other members"
 on public.organization_members for update to authenticated
-using (private.has_organization_role(organization_id, array['owner', 'org_admin']))
-with check (private.has_organization_role(organization_id, array['owner', 'org_admin']));
-
-create policy "Organization admins can remove members"
-on public.organization_members for delete to authenticated
 using (
   private.has_organization_role(organization_id, array['owner', 'org_admin'])
+  and user_id <> (select auth.uid())
   and member_role <> 'owner'
+)
+with check (
+  user_id <> (select auth.uid())
+  and (
+    private.has_organization_role(organization_id, array['owner'])
+    or (
+      private.has_organization_role(organization_id, array['org_admin'])
+      and member_role not in ('owner', 'org_admin')
+    )
+  )
+);
+
+create policy "Organization admins can remove permitted members"
+on public.organization_members for delete to authenticated
+using (
+  user_id <> (select auth.uid())
+  and member_role <> 'owner'
+  and (
+    private.has_organization_role(organization_id, array['owner'])
+    or (
+      private.has_organization_role(organization_id, array['org_admin'])
+      and member_role not in ('org_admin')
+    )
+  )
 );
 
 comment on table public.organizations is 'Independent tenant accounts for educational institutions, physical labs, companies and industrial facilities.';
