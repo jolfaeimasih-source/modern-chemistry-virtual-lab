@@ -35,6 +35,6 @@ jobs:
         with:
           version: v2.stable
       - name: Start local Supabase services
-        run: supabase start -x studio,analytics,vector,edge-runtime,storage-api,imgproxy,inbucket
+        run: supabase --workdir .ci start -x studio,analytics,vector,edge-runtime,storage-api,imgproxy,inbucket
       - name: Run database and RLS tests
-        run: supabase test db
+        run: bash scripts/ci-db-tests.sh
