@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { createClient } from '../../lib/supabase/client';
 
 const organizationTypes = [
@@ -230,7 +231,10 @@ export default function OrganizationsWorkspace() {
                   ))}
                 </select>
               </div>
-              {selectedOrganization && <p>نقش شما: <strong>{selectedOrganization.member_role}</strong> · وضعیت سازمان: {selectedOrganization.status}</p>}
+              {selectedOrganization && <>
+                <p>نقش شما: <strong>{selectedOrganization.member_role}</strong> · وضعیت سازمان: {selectedOrganization.status}</p>
+                <Link className="submit" href={`/organizations/${selectedOrganization.id}`}>ورود به فضای سازمانی</Link>
+              </>}
             </>}
       </section>
 
