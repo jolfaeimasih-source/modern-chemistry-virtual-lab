@@ -20,7 +20,7 @@ migrations=(
 
 for migration in "${migrations[@]}"; do
   echo "Applying CI fixture SQL: $migration"
-  supabase --workdir .ci db query --local --file "$migration"
+  supabase --workdir .ci db query --local --file "../$migration"
 done
 
 mkdir -p .ci/supabase/tests
