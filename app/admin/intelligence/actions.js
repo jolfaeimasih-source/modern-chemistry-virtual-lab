@@ -33,7 +33,7 @@ export async function processLocalIntelligenceTask(formData) {
   const taskId = String(formData.get('task_id') ?? '');
   if (!/^[0-9a-f-]{36}$/i.test(taskId)) redirect('/admin/intelligence?task_error=invalid');
 
-  const model = process.env.LOCAL_AI_MODEL || 'qwen3.5:4b';
+  const model = process.env.LOCAL_AI_MODEL || 'qwen3.5-4b-local';
   let baseUrl;
   try {
     baseUrl = new URL(process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434');
@@ -81,7 +81,7 @@ export async function processLocalIntelligenceTask(formData) {
     if (!response.ok) {
       failureCode = response.status === 404 ? 'ollama_model_missing' : `ollama_http_${response.status}`;
       failureMessage = response.status === 404
-        ? `Local model not found: ${model}. Run the model download script.`
+        ? `Local model not found: ${model}. Check the LOCAL_AI_MODEL setting and installed Ollama models.`
         : `Ollama returned HTTP ${response.status}.`;
     } else {
       const payload = await response.json();
