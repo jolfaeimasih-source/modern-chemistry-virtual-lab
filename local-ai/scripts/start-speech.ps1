@@ -11,6 +11,7 @@ try {
   Invoke-RestMethod 'http://127.0.0.1:8765/health' -TimeoutSec 2 | Out-Null
   throw 'Another service already uses port 8765.'
 } catch { if ($_.Exception.Message -like 'Another service*') { throw } }
+$env:PATH = (Join-Path $speech '.venv\\Scripts') + ';' + $env:PATH
 $process = Start-Process -FilePath $python -ArgumentList @('-m','uvicorn','server:app','--app-dir',(Join-Path $speech ''),'--host','127.0.0.1','--port','8765') -WorkingDirectory $speech -PassThru -WindowStyle Hidden -RedirectStandardOutput $logOut -RedirectStandardError $logErr
 Set-Content -LiteralPath $pidPath -Value $process.Id -Encoding ascii
 for ($i=0; $i -lt 45; $i++) {
