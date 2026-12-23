@@ -46,6 +46,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Set up Python for local speech syntax checks
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check Python speech service syntax
+        shell: pwsh
+        run: python -m py_compile local-ai/speech/server.py local-ai/speech/download_models.py
       - name: Check Windows script syntax and model storage wiring
         shell: pwsh
         run: |
