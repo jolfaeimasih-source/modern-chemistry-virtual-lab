@@ -8,6 +8,7 @@ MODELS = ROOT / "models"
 WHISPER_DIR = MODELS / "whisper-base"
 VOICE = MODELS / "fa_IR-amir-medium.onnx"
 VOICE_CONFIG = MODELS / "fa_IR-amir-medium.onnx.json"
+VOICE_CARD = MODELS / "fa_IR-amir-medium.MODEL_CARD"
 
 def main():
     MODELS.mkdir(parents=True, exist_ok=True)
@@ -23,6 +24,8 @@ def main():
         urlretrieve(f"{base}/fa_IR-amir-medium.onnx", VOICE)
     if not VOICE_CONFIG.exists():
         urlretrieve(f"{base}/fa_IR-amir-medium.onnx.json", VOICE_CONFIG)
+    if not VOICE_CARD.exists():
+        urlretrieve(f"{base}/MODEL_CARD", VOICE_CARD)
     print("Speech models are ready in local-ai/models.")
 
 if __name__ == "__main__":
