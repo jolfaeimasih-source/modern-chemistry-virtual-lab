@@ -1,6 +1,7 @@
 import { requireRole } from '../../../lib/auth/guards';
 import { createClient } from '../../../lib/supabase/server';
 import { enqueueIntelligenceTask, processLocalIntelligenceTask } from './actions';
+import VoicePanel from './voice-panel';
 
 const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
 
@@ -65,6 +66,7 @@ export default async function IntelligencePage({ searchParams }) {
         <article className="intelligence-metric"><span>سوابق اجرای عامل‌ها</span><strong>{number(runs.count)}</strong></article>
         <article className="intelligence-metric"><span>یافته‌های تحقیقات بازار</span><strong>{number(research.count)}</strong></article>
       </section>
+      <VoicePanel />
       <section className="intelligence-section">
         <div className="intelligence-section-heading"><div><span className="eyebrow">NEW TASK</span><h2>ثبت وظیفه برای صف اجرا</h2></div></div>
         <form action={enqueueIntelligenceTask} className="intelligence-task-form">
