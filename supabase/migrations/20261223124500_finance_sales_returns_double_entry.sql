@@ -270,7 +270,7 @@ begin
   if not exists(select 1 from public.sales_invoice_lines where invoice_id=inv.id) then raise exception using errcode='22023',message='Invoice requires at least one line'; end if;
   select coalesce(sum(line_total),0),coalesce(sum(tax_amount),0) into subtotal,tax_total from public.sales_invoice_lines where invoice_id=inv.id;
   total:=subtotal-inv.discount_amount+inv.shipping_amount+tax_total;
-  if total<0 then raise exception using errcode='22023',message='Invoice total cannot be negative'; end if;
+  if total<=0 then raise exception using errcode='22023',message='Invoice total must be positive'; end if;
   select * into period_row from public.finance_periods p where p.organization_id is not distinct from inv.organization_id and p.status='open' and current_date between p.starts_on and p.ends_on order by p.starts_on desc limit 1;
   if period_row.id is null then raise exception using errcode='22023',message='No open finance period covers today'; end if;
   select id into ar_account from public.finance_accounts where organization_id is null and account_code='1100';
@@ -329,8 +329,10 @@ begin
   insert into public.journal_entries(organization_id,period_id,entry_number,entry_date,description,source_type,source_id,currency,created_by)
   values(inv.organization_id,period_row.id,entry_no,current_date,'Sales credit note '||note_row.credit_note_number,'sales_credit_note',note_row.id,note_row.currency,actor)
   returning id into entry_id;
-  insert into public.journal_lines(journal_entry_id,account_id,description,debit_amount)
-  values(entry_id,returns_account,'Sales returns and allowances',subtotal);
+  if subtotal>0 then
+    insert into public.journal_lines(journal_entry_id,account_id,description,debit_amount)
+    values(entry_id,returns_account,'Sales returns and allowances',subtotal);
+  end if;
   if tax_total>0 then
     insert into public.journal_lines(journal_entry_id,account_id,description,debit_amount)
     values(entry_id,tax_account,'Tax reversal',tax_total);
