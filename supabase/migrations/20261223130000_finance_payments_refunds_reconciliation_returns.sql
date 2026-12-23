@@ -179,7 +179,7 @@ begin
   select coalesce(sum(total_amount),0) into credited from public.sales_credit_notes where invoice_id=inv.id and status='posted';
   select coalesce(sum(amount),0) into refunded from public.payment_refunds where invoice_id=inv.id and status='processed';
   outstanding:=greatest(inv.total_amount-credited-allocated+refunded,0);
-  if allocated=0 and credited=0 then next_status:='issued';
+  if greatest(allocated-refunded,0)=0 then next_status:='issued';
   elsif outstanding=0 then next_status:='paid';
   else next_status:='partially_paid';
   end if;
@@ -272,7 +272,7 @@ begin
   else
     select payer_organization_id,payer_user_id into org_id,order_user from public.lab_service_orders where id=payment_row.order_id;
   end if;
-  if not (((select auth.jwt())->'app_metadata'->>'role')='admin' or
+  if not (order_user=actor or ((select auth.jwt())->'app_metadata'->>'role')='admin' or
     (org_id is not null and private.has_organization_role(org_id,array['owner','org_admin','billing_manager']::text[]))) then
     raise exception using errcode='42501',message='Refund request permission denied';
   end if;
