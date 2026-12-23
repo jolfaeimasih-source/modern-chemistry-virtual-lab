@@ -5,8 +5,6 @@ import { useEffect, useRef, useState } from 'react';
 export default function VoicePanel() {
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [transcript, setTranscript] = useState('');
-  const [answer, setAnswer] = useState('');
   const [history, setHistory] = useState([]);
   const [error, setError] = useState('');
   const [audioUrl, setAudioUrl] = useState('');
@@ -21,8 +19,6 @@ export default function VoicePanel() {
 
   async function startRecording() {
     setError('');
-    setAnswer('');
-    setTranscript('');
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       setError('مرورگر شما ضبط صدا را پشتیبانی نمی‌کند یا باید از اتصال امن استفاده کنید.');
       return;
@@ -55,8 +51,6 @@ export default function VoicePanel() {
       const response = await fetch('/api/voice/chat', { method: 'POST', body: form });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'پردازش صوت ناموفق بود.');
-      setTranscript(data.transcript);
-      setAnswer(data.response);
       setHistory((previous) => [...previous, { role: 'user', content: data.transcript }, { role: 'assistant', content: data.response }].slice(-12));
       const speech = await fetch('/api/voice/speech', {
         method: 'POST',
