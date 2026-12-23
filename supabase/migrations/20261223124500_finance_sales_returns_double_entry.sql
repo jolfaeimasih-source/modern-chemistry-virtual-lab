@@ -248,6 +248,7 @@ begin
   end if;
   perform set_config('app.finance_posting_authorized','on',true);
   update public.journal_entries set total_debit=debit_total,total_credit=credit_total,status='posted',posted_by=actor,posted_at=now() where id=entry_row.id;
+  perform private.finance_audit_event(entry_row.organization_id,'journal_entry',entry_row.id,'journal_entry.posted','Balanced journal entry posted',jsonb_build_object('entry_number',entry_row.entry_number,'debit',debit_total,'credit',credit_total,'currency',entry_row.currency));
   return entry_row.id;
 end;
 $$;
@@ -293,6 +294,7 @@ begin
   perform set_config('app.finance_posting_authorized','on',true);
   update public.sales_invoices set subtotal_amount=subtotal,tax_amount=tax_total,total_amount=total,status='issued',issued_at=now(),updated_at=now() where id=inv.id;
   perform private.finance_post_journal_entry(entry_id);
+  perform private.finance_audit_event(inv.organization_id,'sales_invoice',inv.id,'sales_invoice.issued','Sales invoice issued',jsonb_build_object('invoice_number',inv.invoice_number,'total',total,'currency',inv.currency));
   return inv.id;
 end;
 $$;
@@ -338,6 +340,7 @@ begin
   perform set_config('app.finance_posting_authorized','on',true);
   update public.sales_credit_notes set subtotal_amount=subtotal,tax_amount=tax_total,total_amount=total,status='posted',posted_by=actor,posted_at=now(),updated_at=now() where id=note_row.id;
   perform private.finance_post_journal_entry(entry_id);
+  perform private.finance_audit_event(note_row.organization_id,'sales_credit_note',note_row.id,'sales_credit_note.posted','Sales credit note posted',jsonb_build_object('credit_note_number',note_row.credit_note_number,'total',total,'currency',note_row.currency));
   return note_row.id;
 end;
 $$;
@@ -382,6 +385,7 @@ begin
   end if;
   insert into public.finance_periods(organization_id,period_name,starts_on,ends_on,created_by)
   values(target_organization_id,trim(target_name),target_start,target_end,actor) returning id into new_id;
+  perform private.finance_audit_event(target_organization_id,'finance_period',new_id,'finance_period.created','Finance period created',jsonb_build_object('name',trim(target_name),'starts_on',target_start,'ends_on',target_end));
   return new_id;
 end;
 $$;
@@ -442,9 +446,10 @@ begin
     values(invoice_id,'lab_service',service_name,'service',service_qty,service_total/service_qty,service_total,
       (select id from public.finance_accounts where organization_id is null and account_code='4100'));
   end if;
+  perform private.finance_audit_event(org_id,'sales_invoice',invoice_id,'sales_invoice.draft_created','Draft sales invoice created from order',jsonb_build_object('order_type',target_order_type,'order_id',target_order_id,'invoice_number',invoice_no));
   return invoice_id;
 end;
-$$;
+$;
 
 create or replace function private.finance_create_credit_note(
   target_invoice_id uuid,target_reason text,target_lines jsonb
@@ -485,9 +490,10 @@ begin
     values(note_id,line_row.id,qty,round(amount/qty,6),tax,amount+tax);
     v_count:=v_count+1;
   end loop;
+  perform private.finance_audit_event(inv.organization_id,'sales_credit_note',note_id,'sales_credit_note.draft_created','Draft sales credit note created',jsonb_build_object('invoice_id',inv.id,'reason',left(trim(target_reason),1000),'line_count',v_count));
   return note_id;
 end;
-$$;
+$;
 
 create or replace function public.create_finance_period(target_name text,target_start date,target_end date,target_organization_id uuid default null)
 returns uuid language sql security invoker set search_path='' as $$ select private.finance_create_period(target_name,target_start,target_end,target_organization_id); $$;
@@ -509,3 +515,19 @@ grant execute on function public.create_finance_period(text,date,date,uuid) to a
 grant execute on function public.create_sales_invoice_from_order(text,uuid,date) to authenticated;
 grant execute on function public.create_sales_credit_note(uuid,text,jsonb) to authenticated;
 
+
+
+-- Central audit helper used only by privileged, authenticated finance workflows.
+create or replace function private.finance_audit_event(
+  target_organization_id uuid,target_entity_type text,target_entity_id uuid,
+  target_event_type text,target_summary text,target_metadata jsonb default '{}'::jsonb
+) returns void language plpgsql security definer set search_path=''
+as $$
+begin
+  if auth.uid() is null then raise exception using errcode='42501',message='Authentication required'; end if;
+  insert into public.audit_events(actor_user_id,organization_id,event_type,entity_type,entity_id,outcome,summary,metadata)
+  values(auth.uid(),target_organization_id,target_event_type,target_entity_type,target_entity_id::text,'success',left(target_summary,500),coalesce(target_metadata,'{}'::jsonb));
+end;
+$$;
+revoke all on function private.finance_audit_event(uuid,text,uuid,text,text,jsonb) from public,anon;
+grant execute on function private.finance_audit_event(uuid,text,uuid,text,text,jsonb) to authenticated;
