@@ -38,6 +38,7 @@ select throws_ok(
     values ('20000000-0000-4000-8000-000000000001', 'strong-acid-base-titration',
       '{"acidConcentration":0.1,"acidVolumeMl":25,"baseConcentration":0.1,"stepVolumeMl":0.5}'::jsonb)$$,
   '42501',
+  'new row violates row-level security policy for table "virtual_experiment_runs"',
   'RLS rejects inserting a run for another user'
 );
 
