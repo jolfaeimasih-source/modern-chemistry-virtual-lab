@@ -1,0 +1,10 @@
+create index if not exists article_collaborators_added_by_idx on public.article_collaborators(added_by);
+create index if not exists conversation_members_added_by_idx on public.conversation_members(added_by);
+create index if not exists experiment_protocols_created_by_idx on public.experiment_protocols(created_by);
+create index if not exists organization_join_requests_reviewed_by_idx on public.organization_join_requests(reviewed_by);
+create index if not exists project_members_added_by_idx on public.project_members(added_by);
+create index if not exists research_projects_created_by_idx on public.research_projects(created_by);
+create index if not exists review_comments_author_idx on public.review_comments(author_user_id);
+create index if not exists review_requests_requester_idx on public.review_requests(requester_user_id);
+create index if not exists safety_assessments_created_by_idx on public.safety_assessments(created_by);
+create index if not exists safety_assessments_reviewed_by_idx on public.safety_assessments(reviewed_by);

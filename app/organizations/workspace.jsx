@@ -195,6 +195,7 @@ export default function OrganizationsWorkspace() {
         <span className="eyebrow">ORGANIZATION WORKSPACE</span>
         <h1>سازمان‌های من</h1>
         <p>فضای مستقل مدارس، دانشگاه‌ها، آزمایشگاه‌ها، شرکت‌ها و مجموعه‌های صنعتی.</p>
+        <Link className="tab active" href="/organizations/preview">مشاهده پیش‌نمایش فرم‌های همکاری و عضویت</Link>
       </header>
 
       <section className="welcome-card">
