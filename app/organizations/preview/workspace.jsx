@@ -100,7 +100,7 @@ export default function OrganizationPreviewWorkspace() {
         <p>مدیر سازمان درخواست را بررسی می‌کند؛ پذیرش، رد یا درخواست اطلاعات تکمیلی باید در تاریخچه ثبت شود.</p>
         <article className="intelligence-list-row"><div><strong>کاربر نمونه · researcher@example.com</strong><small>درخواست عضویت در آزمایشگاه مرکزی · نقش درخواستی: پژوهشگر</small></div><span className="intelligence-state is-pending">در انتظار بررسی</span></article>
         <form onSubmit={(event) => previewSubmit(event, 'بررسی درخواست عضویت')}>
-          <div className="field"><label htmlFor="review-decision">تصمیم</label><select id="review-decision"><option value="approve">پذیرش درخواست</option><option value="reject">رد درخواست</option><option value="more_info">درخواست اطلاعات بیشتر</option></select></div>
+          <div className="field"><label htmlFor="review-decision">تصمیم</label><select id="review-decision"><option value="approve">پذیرش درخواست</option><option value="reject">رد درخواست</option><option value="needs_info">درخواست اطلاعات بیشتر</option></select></div>
           <div className="field"><label htmlFor="review-comment">یادداشت مدیر</label><textarea id="review-comment" rows={3} placeholder="دلیل تصمیم یا اطلاعات تکمیلی موردنیاز" /></div>
           <button className="submit" type="submit">پیش‌نمایش ثبت تصمیم</button>
         </form>
@@ -108,10 +108,10 @@ export default function OrganizationPreviewWorkspace() {
 
       {active === 'membership' && <section className="welcome-card" style={{ marginTop: 18 }}>
         <span className="eyebrow">05 · MEMBERSHIP LIFECYCLE</span><h2>مدیریت وضعیت عضویت</h2>
-        <p>تعلیق و پایان عضویت دسترسی جاری را محدود می‌کند، اما حساب مرکزی، پژوهش‌ها و ردپای تاریخی کاربر را حذف نمی‌کند.</p>
+        <p>تعلیق و پایان عضویت دسترسی جاری را محدود می‌کند، اما حساب مرکزی، پژوهش‌ها و ردپای تاریخی کاربر را حذف نمی‌کند. بازگشت پس از تعلیق یا پایان عضویت با دعوت مجدد و پذیرش کاربر انجام می‌شود.</p>
         <article className="intelligence-list-row"><div><strong>کاربر نمونه · عضو سازمان</strong><small>نقش: پژوهشگر · وضعیت فعلی: فعال</small></div><span className="intelligence-state is-enabled">فعال</span></article>
         <form onSubmit={(event) => previewSubmit(event, 'تغییر وضعیت عضویت')}>
-          <div className="field"><label htmlFor="member-action">عملیات</label><select id="member-action" value={memberAction} onChange={(event) => setMemberAction(event.target.value)}><option value="suspend">تعلیق موقت</option><option value="end">پایان عضویت</option><option value="reactivate">فعال‌سازی مجدد</option></select></div>
+          <div className="field"><label htmlFor="member-action">عملیات</label><select id="member-action" value={memberAction} onChange={(event) => setMemberAction(event.target.value)}><option value="suspend">تعلیق موقت</option><option value="end">پایان عضویت</option><option value="invite_again">ارسال دعوت مجدد برای بازگشت</option></select></div>
           <div className="field"><label htmlFor="member-reason">دلیل / توضیح</label><textarea id="member-reason" rows={3} placeholder="علت تغییر وضعیت را ثبت کنید" /></div>
           <div className="intelligence-notice">برای پایان عضویت مالک، ابتدا باید مالکیت به فرد دیگری منتقل شود.</div>
           <button className="submit" type="submit">پیش‌نمایش تغییر وضعیت</button>
