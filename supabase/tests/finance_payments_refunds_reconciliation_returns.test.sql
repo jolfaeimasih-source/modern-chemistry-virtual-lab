@@ -1,5 +1,5 @@
 begin;
-select plan(44);
+select plan(43);
 
 select ok(to_regclass('public.payment_allocations') is not null,'payment allocations table exists');
 select ok(to_regclass('public.payment_refunds') is not null,'payment refunds table exists');
