@@ -1,5 +1,5 @@
 begin;
-select plan(32);
+select plan(33);
 
 select ok(to_regclass('public.purchase_orders') is not null, 'purchase order header table exists');
 select ok(to_regclass('public.purchase_order_lines') is not null, 'purchase order lines table exists');
