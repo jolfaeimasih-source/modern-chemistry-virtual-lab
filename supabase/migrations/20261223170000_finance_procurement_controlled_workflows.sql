@@ -245,8 +245,8 @@ begin
     v_received := (item->>'received_quantity')::numeric;
     v_accepted := coalesce(nullif(item->>'accepted_quantity','')::numeric,0);
     v_rejected := coalesce(nullif(item->>'rejected_quantity','')::numeric,0);
-    if v_received is null or v_received<=0 or v_accepted<0 or v_rejected<0 or v_accepted+v_rejected>v_received then
-      raise exception using errcode='22023', message='Invalid received, accepted or rejected quantity';
+    if v_received is null or v_received<=0 or v_accepted<0 or v_rejected<0 or v_accepted+v_rejected<>v_received then
+      raise exception using errcode='22023', message='Every received unit must be classified as accepted or rejected';
     end if;
     if coalesce(item->>'unit',po_line.unit)<>po_line.unit then
       raise exception using errcode='22023', message='Receipt unit must match the purchase order line';
@@ -304,9 +304,7 @@ begin
     v_total_rejected := v_total_rejected+v_rejected;
   end loop;
 
-  if v_total_accepted=0 and v_total_rejected=0 then
-    v_status := 'inspection_pending';
-  elsif v_total_accepted=0 and v_total_rejected>0 then
+  if v_total_accepted=0 and v_total_rejected>0 then
     v_status := 'rejected';
   elsif v_total_accepted=v_total_received and v_total_rejected=0 then
     v_status := 'accepted';
