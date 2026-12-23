@@ -1,5 +1,5 @@
 begin;
-select plan(36);
+select plan(37);
 
 select is((select count(*)::int from pg_tables where schemaname='public'),62,'all 62 platform tables are present');
 select ok(not exists(
@@ -52,6 +52,8 @@ select ok(not exists(select 1 from pg_policies where schemaname='public' and tab
 select ok((select relrowsecurity from pg_class where oid='public.organization_member_events'::regclass),'membership event log has RLS');
 select ok((select relrowsecurity from pg_class where oid='public.messages'::regclass),'messages table has RLS');
 select ok((select relrowsecurity from pg_class where oid='public.product_orders'::regclass),'product orders table has RLS');
+
+select is((select count(*)::int from pg_publication_tables where pubname='supabase_realtime' and schemaname='public'),16,'Realtime publication includes the collaboration and workflow tables');
 
 select * from finish();
 rollback;
