@@ -105,7 +105,7 @@
 - مسیر فرم‌های نمایشی: `/organizations/preview`
 - فرم‌ها در حالت Preview هستند و داده‌ای را ذخیره نمی‌کنند.
 - نوع‌های TypeScript دیتابیس: `types/database.types.ts`
-- فایل‌های migration در `supabase/migrations/` با 41 نسخهٔ ثبت‌شده در تاریخچهٔ Supabase همگام شده‌اند.
+- فایل‌های migration در `supabase/migrations/` با 42 نسخهٔ ثبت‌شده در تاریخچهٔ Supabase همگام شده‌اند.
 - اسکریپت تست دیتابیس: `scripts/ci-db-tests.sh`
 - تست pgTAP زیرساخت: `supabase/tests/platform_foundation.test.sql`
 
