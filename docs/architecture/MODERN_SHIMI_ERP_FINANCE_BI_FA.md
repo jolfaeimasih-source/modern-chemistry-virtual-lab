@@ -1,5 +1,5 @@
 # سند معماری و اجرای سامانه مالی و تجاری مدرن شیمی
-**Modern Shimi ERP & Business Intelligence — نسخه 1.1**  
+**Modern Shimi ERP & Business Intelligence — نسخه 1.2**  
 **تاریخ:** 2026-12-23  
 **وضعیت:** مورد تأیید مالک محصول؛ مبنای طراحی و پیاده‌سازی
 
@@ -54,7 +54,7 @@
 هر مرحله شناسه پایدار دارد. در نبود داده مصرف واقعی، سامانه باید «فروش» یا «تحویل» را گزارش کند، نه «مصرف قطعی».
 
 ## 4. ممیزی وضع موجود Supabase (2026-12-23)
-پروژه متصل شامل 63 جدول در schema عمومی و 45 migration ثبت‌شده است. موجودیت‌های مرتبطی که باید استفاده مجدد/تکمیل شوند:
+پروژه متصل شامل 73 جدول در schema عمومی و 51 migration ثبت‌شده است. موجودیت‌های مرتبطی که باید استفاده مجدد/تکمیل شوند:
 - product_catalog, product_orders, order_items, payment_transactions, carts, cart_items
 - materials_catalog, equipment_catalog, organization_material_inventory, organization_equipment_inventory
 - lab_service_catalog, lab_service_requests, lab_service_quotes, lab_service_orders
