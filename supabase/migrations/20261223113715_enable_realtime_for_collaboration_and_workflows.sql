@@ -1,0 +1,17 @@
+alter publication supabase_realtime add table
+ public.conversations,
+ public.conversation_members,
+ public.messages,
+ public.notifications,
+ public.organization_announcements,
+ public.organization_join_requests,
+ public.organization_member_events,
+ public.research_projects,
+ public.experiment_runs,
+ public.experiment_results,
+ public.research_articles,
+ public.review_requests,
+ public.lab_service_requests,
+ public.lab_service_quotes,
+ public.lab_service_orders,
+ public.product_orders;
