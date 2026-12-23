@@ -17,7 +17,7 @@ def main():
             repo_id="Systran/faster-whisper-base",
             local_dir=str(WHISPER_DIR),
         )
-    base = "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fa/fa_IR/amir/medium"
+    base = "https://huggingface.co/rhasspy/piper-voices/resolve/main/fa/fa_IR/amir/medium"
     if not VOICE.exists():
         print("Downloading Persian Piper amir-medium voice...")
         urlretrieve(f"{base}/fa_IR-amir-medium.onnx", VOICE)
