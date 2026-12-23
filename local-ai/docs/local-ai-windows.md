@@ -14,6 +14,8 @@
 Set-ExecutionPolicy -Scope Process Bypass
 .\local-ai\scripts\install.ps1
 .\local-ai\scripts\download-model.ps1
+
+این دستور فقط مدل موجود را بررسی می‌کند و چیزی دانلود نمی‌کند. برای دانلود صریح مدل، فقط اگر واقعاً لازم بود، از `-PullIfMissing` استفاده کنید.
 ```
 
 اسکریپت نصب از نصب‌کننده رسمی Ollama استفاده می‌کند. اسکریپت دانلود مدل `qwen3.5:4b` را به پوشه `local-ai/models` می‌ریزد. وزن‌ها خارج از Git نگهداری می‌شوند.
@@ -23,6 +25,8 @@ Set-ExecutionPolicy -Scope Process Bypass
 ```powershell
 .\local-ai\scripts\start-engine.ps1
 .\local-ai\scripts\test-connection.ps1
+# تست CPU بدون حذف یا دانلود مجدد مدل
+.\local-ai\scripts\test-connection.ps1 -Cpu
 npm run dev
 ```
 
@@ -52,3 +56,9 @@ npm run dev
 - اگر پورت 11434 اشغال است، برنامهٔ Ollama موجود را ببندید و سپس `start-engine.ps1` را اجرا کنید. این پروژه عمداً پردازش را به سرور محلی خودش محدود می‌کند.
 - برای خطای مدل، `ollama list` را بررسی و دوباره `download-model.ps1` را اجرا کنید.
 - خطاهای اتصال و timeout در وظیفه و داشبورد ثبت می‌شوند؛ کلید API در این مسیر وجود ندارد.
+
+## عیب‌یابی خطای CUDA
+
+در Windows اسکریپت سلامت یک پرسش واقعی فارسی می‌فرستد، سپس `ollama ps` را برای دیدن جای اجرای مدل نشان می‌دهد. اجرای `-Cpu` درخواست را با `num_gpu=0` می‌فرستد و همان مدل نصب‌شده را استفاده می‌کند. در صورت شکست، بخش مرتبط از `%LOCALAPPDATA%\Ollama\server.log` نمایش داده می‌شود. اسکریپت‌ها مدل را حذف یا دوباره دانلود نمی‌کنند.
+
+کد خروج `0xc0000409` به‌تنهایی علت را مشخص نمی‌کند؛ برای تشخیص GPU باید لاگ سرور همان اجرای ناموفق و نسخه/درایور دستگاه بررسی شود. Ollama امکان انتخاب CPU library را هم با `OLLAMA_LLM_LIBRARY` دارد، اما ابتدا باید نتیجهٔ تست CPU و لاگ واقعی را دید.
