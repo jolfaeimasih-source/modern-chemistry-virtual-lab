@@ -1,5 +1,5 @@
 # سند معماری و اجرای سامانه مالی و تجاری مدرن شیمی
-**Modern Shimi ERP & Business Intelligence — نسخه 1.0**  
+**Modern Shimi ERP & Business Intelligence — نسخه 1.1**  
 **تاریخ:** 2026-12-23  
 **وضعیت:** مورد تأیید مالک محصول؛ مبنای طراحی و پیاده‌سازی
 
@@ -60,16 +60,16 @@
 - lab_service_catalog, lab_service_requests, lab_service_quotes, lab_service_orders
 - organizations, organization_members, profiles, audit_events
 
-در ممیزی اولیه، جدول مستقلی برای تأمین‌کنندگان، خرید/رسید کالا و لات انبار، ثبت مصرف واقعی، فاکتور فروش جامع و دفتر حسابداری دوبل مشاهده نشد. این موارد باید بدون تکثیر سفارش‌ها و پرداخت‌های فعلی طراحی شوند.
+در ممیزی اولیه، جدول مستقلی برای تأمین‌کنندگان، خرید/رسید کالا و دفتر گردش موجودی خرید مشاهده نشد. جدول‌های organization_material_inventory و organization_equipment_inventory موجودند و نباید با یک انبار موازی جایگزین شوند. زیرساخت تأمین‌کنندگان در فاز 1 و جداول سفارش خرید، ردیف سفارش، رسید، ردیف رسید، لات و گردش موجودی در فاز 2 ایجاد شده‌اند. inventory_lots و stock_movements فعلاً فقط خواندنی برای کاربران؛ ایجاد لات و ثبت حرکت باید از عملیات تأییدشده و کنترل‌شده انجام شود. مصرف واقعی، فاکتور فروش جامع و دفتر حسابداری دوبل همچنان در فازهای بعدی هستند.
 
 ## 5. مدل داده هدف (موجودیت‌های پیشنهادی)
 نام‌ها پیشنهادی‌اند؛ پیش از migration نهایی، کلیدهای خارجی، سیاست‌ها و هم‌پوشانی‌ها دوباره بررسی شوند.
 
 | حوزه | موجودیت‌ها |
 |---|---|
-| تأمین | business_partners, supplier_products, supplier_quotes, supplier_contracts |
+| تأمین | business_partners, supplier_catalog_items, supplier_quotes, supplier_contracts |
 | خرید | purchase_orders, purchase_order_lines, goods_receipts, goods_receipt_lines |
-| انبار | inventory_lots, stock_movements, warehouses |
+| انبار | استفاده از organization_material_inventory و organization_equipment_inventory موجود؛ تکمیل با inventory_lots و stock_movements |
 | مالی فروش | sales_invoices, sales_invoice_lines, payment_allocations, sales_credit_notes |
 | مصرف | consumption_events, consumption_event_lines |
 | حسابداری مدیریتی | finance_accounts, finance_periods, journal_entries, journal_lines |
@@ -82,6 +82,13 @@
 - lot/batch، تاریخ انقضا، کشور مبدأ و مدارک کیفیت برای مواد حساس قابل ثبت باشد.
 - ارتباطات مصرف با آزمایشگاه، پروژه و اجرای آزمایش اختیاری اما قابل اعتبارسنجی باشد.
 - اسناد حسابداری دوبل باید متوازن باشند و از طریق تابع/رویه کنترل‌شده ثبت شوند.
+
+### وضعیت پیاده‌سازی تا فاز 2
+- فاز 1: چهار جدول business_partners، supplier_catalog_items، supplier_quotes و supplier_contracts ایجاد شده‌اند.
+- فاز 2: شش جدول purchase_orders، purchase_order_lines، goods_receipts، goods_receipt_lines، inventory_lots و stock_movements ایجاد شده‌اند.
+- سیاست‌های RLS سازمان‌محور فعال است؛ حذف فیزیکی اسناد خرید/رسید و حرکت موجودی برای کاربران مسدود است.
+- وضعیت سفارش خرید، تأییدکننده و وضعیت رسید از طریق ستون‌های محافظت‌شده کنترل می‌شوند؛ ثبت لات و حرکت موجودی هنوز فقط از مسیر سرویس/رویه کنترل‌شده مجاز خواهد شد.
+- تریگرهای دیتابیس تطابق تأمین‌کننده با سفارش، کالا با کاتالوگ تأمین‌کننده، ردیف رسید با همان سفارش و حرکت با سازمان لات را اعتبارسنجی می‌کنند.
 
 ## 6. محاسبات پایه
 - فروش خالص = فروش ناخالص − تخفیف − برگشت (مالیات/عوارض جداگانه).
