@@ -533,3 +533,19 @@ grant execute on function public.create_bank_statement_import(uuid,text,text,dat
 grant execute on function public.match_bank_statement_line(uuid,uuid,uuid) to authenticated;
 grant execute on function public.reconcile_bank_statement_import(uuid) to authenticated;
 grant execute on function public.record_sales_return_stock_receipt(uuid,uuid,numeric,numeric,text) to authenticated;
+
+
+create or replace function private.finance_refresh_invoice_after_credit_note()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+begin
+  if new.status='posted' and old.status is distinct from new.status then
+    perform private.finance_refresh_invoice_payment_status(new.invoice_id);
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.finance_refresh_invoice_after_credit_note() from public,anon,authenticated;
+create trigger finance_credit_note_refresh_invoice_status
+after update of status on public.sales_credit_notes
+for each row execute function private.finance_refresh_invoice_after_credit_note();
