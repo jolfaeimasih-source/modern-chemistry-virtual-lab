@@ -37,7 +37,7 @@ jobs:
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Start local Supabase services
-        run: supabase --workdir .ci start -x studio,analytics,vector,edge-runtime,storage-api,imgproxy,inbucket
+        run: supabase --workdir .ci start -x studio,analytics,vector,edge-runtime,imgproxy,inbucket
       - name: Run database and RLS tests
         run: bash scripts/ci-db-tests.sh
 
