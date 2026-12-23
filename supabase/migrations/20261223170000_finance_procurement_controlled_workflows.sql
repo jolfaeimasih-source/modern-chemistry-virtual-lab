@@ -389,3 +389,7 @@ revoke insert,update on public.goods_receipts from anon,authenticated;
 grant select on public.goods_receipts to authenticated;
 revoke insert,update on public.goods_receipt_lines from anon,authenticated;
 grant select on public.goods_receipt_lines to authenticated;
+
+-- The original procurement migration left inherited write grants on these ledgers.
+revoke all privileges on public.inventory_lots,public.stock_movements from anon,public,authenticated;
+grant select on public.inventory_lots,public.stock_movements to authenticated;
