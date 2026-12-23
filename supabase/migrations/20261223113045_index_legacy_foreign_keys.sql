@@ -1,0 +1,17 @@
+create index if not exists ai_approvals_requested_by_agent_idx on public.ai_approvals(requested_by_agent);
+create index if not exists ai_approvals_reviewed_by_idx on public.ai_approvals(reviewed_by);
+create index if not exists ai_approvals_task_id_idx on public.ai_approvals(task_id);
+create index if not exists ai_audit_logs_actor_agent_idx on public.ai_audit_logs(actor_agent);
+create index if not exists ai_audit_logs_actor_user_id_idx on public.ai_audit_logs(actor_user_id);
+create index if not exists ai_market_research_created_by_agent_idx on public.ai_market_research(created_by_agent);
+create index if not exists ai_memory_created_by_agent_idx on public.ai_memory(created_by_agent);
+create index if not exists ai_memory_user_id_idx on public.ai_memory(user_id);
+create index if not exists ai_settings_updated_by_idx on public.ai_settings(updated_by);
+create index if not exists ai_tasks_assigned_agent_idx on public.ai_tasks(assigned_agent);
+create index if not exists ai_tasks_created_by_agent_idx on public.ai_tasks(created_by_agent);
+create index if not exists ai_tasks_requested_by_idx on public.ai_tasks(requested_by);
+create index if not exists organization_invitations_accepted_by_idx on public.organization_invitations(accepted_by);
+create index if not exists organization_invitations_invited_by_idx on public.organization_invitations(invited_by);
+create index if not exists organization_review_events_actor_user_id_idx on public.organization_review_events(actor_user_id);
+create index if not exists organization_review_events_organization_id_idx on public.organization_review_events(organization_id);
+create index if not exists organizations_reviewed_by_idx on public.organizations(reviewed_by);
