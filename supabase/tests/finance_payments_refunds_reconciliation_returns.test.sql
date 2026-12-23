@@ -1,5 +1,5 @@
 begin;
-select plan(43);
+select plan(44);
 
 select ok(to_regclass('public.payment_allocations') is not null,'payment allocations table exists');
 select ok(to_regclass('public.payment_refunds') is not null,'payment refunds table exists');
@@ -52,6 +52,8 @@ select ok(exists(select 1 from pg_indexes where schemaname='public' and indexnam
 
 select ok(exists(select 1 from pg_constraint where conrelid='public.payment_allocations'::regclass and conname='payment_allocations_payment_transaction_id_invoice_id_key'),'one allocation per payment/invoice pair is enforced');
 select ok(exists(select 1 from pg_constraint where conrelid='public.bank_statement_lines'::regclass and conname='bank_statement_lines_check'),'a statement line cannot match both a payment and a refund');
+
+select ok(exists(select 1 from pg_trigger where tgname='finance_credit_note_refresh_invoice_status' and not tgisinternal),'posting a credit note refreshes invoice settlement status');
 
 select * from finish();
 rollback;
