@@ -8,7 +8,7 @@ test('پیش از هم‌ارزی: غلظت H+ با حجم کل محاسبه م�
   const point = calculateStrongAcidBaseTitration({ ...base, addedBaseVolumeMl: 10 });
   assert.equal(point.region, 'before');
   assert.ok(Math.abs(point.totalVolumeMl - 35) < 1e-12);
-  assert.ok(Math.abs(point.pH - 1.638272164) < 1e-8);
+  assert.ok(Math.abs(point.pH - 1.367976786) < 1e-8);
   assert.equal(point.equivalenceVolumeMl, 25);
 });
 
