@@ -362,3 +362,150 @@ grant execute on function private.finance_post_sales_credit_note(uuid) to authen
 grant execute on function public.post_journal_entry(uuid) to authenticated;
 grant execute on function public.post_sales_invoice(uuid) to authenticated;
 grant execute on function public.post_sales_credit_note(uuid) to authenticated;
+
+
+-- Controlled creation paths keep invoice/credit-note snapshots immutable after posting.
+create or replace function private.finance_create_period(
+  target_name text,target_start date,target_end date,target_organization_id uuid default null
+) returns uuid language plpgsql security definer set search_path=''
+as $$
+declare actor uuid:=auth.uid(); new_id uuid;
+begin
+  if actor is null then raise exception using errcode='42501',message='Authentication required'; end if;
+  if target_start is null or target_end is null or target_end<target_start or nullif(trim(target_name),'') is null then
+    raise exception using errcode='22023',message='A valid finance period name and date range are required';
+  end if;
+  if target_organization_id is null then
+    if ((select auth.jwt())->'app_metadata'->>'role')<>'admin' then raise exception using errcode='42501',message='Only global admins can create platform finance periods'; end if;
+  elsif not (((select auth.jwt())->'app_metadata'->>'role')='admin' or private.has_organization_role(target_organization_id,array['owner','org_admin','billing_manager']::text[])) then
+    raise exception using errcode='42501',message='Finance period permission denied';
+  end if;
+  insert into public.finance_periods(organization_id,period_name,starts_on,ends_on,created_by)
+  values(target_organization_id,trim(target_name),target_start,target_end,actor) returning id into new_id;
+  return new_id;
+end;
+$$;
+
+create or replace function private.finance_create_invoice_from_order(
+  target_order_type text,target_order_id uuid,target_due_on date default null
+) returns uuid language plpgsql security definer set search_path=''
+as $$
+declare actor uuid:=auth.uid(); invoice_id uuid; invoice_no text;
+  org_id uuid; customer_id uuid; currency_code text; shipping numeric(20,6):=0;
+  order_row public.product_orders%rowtype; service_row public.lab_service_orders%rowtype;
+  service_name text; service_qty numeric(20,6); service_total numeric(20,6);
+begin
+  if actor is null then raise exception using errcode='42501',message='Authentication required'; end if;
+  if target_order_type='product' then
+    select * into order_row from public.product_orders where id=target_order_id for update;
+    if order_row.id is null then raise exception using errcode='P0002',message='Product order not found'; end if;
+    if not (order_row.user_id=actor or ((select auth.jwt())->'app_metadata'->>'role')='admin' or (order_row.organization_id is not null and private.has_organization_role(order_row.organization_id,array['owner','org_admin','billing_manager']::text[]))) then
+      raise exception using errcode='42501',message='Order invoice permission denied';
+    end if;
+    if order_row.status='cancelled' then raise exception using errcode='22023',message='Cancelled orders cannot be invoiced'; end if;
+    org_id:=order_row.organization_id; customer_id:=order_row.user_id; currency_code:=order_row.currency; shipping:=order_row.shipping_amount;
+  elsif target_order_type='lab_service' then
+    select * into service_row from public.lab_service_orders where id=target_order_id for update;
+    if service_row.id is null then raise exception using errcode='P0002',message='Laboratory service order not found'; end if;
+    if not (service_row.payer_user_id=actor or ((select auth.jwt())->'app_metadata'->>'role')='admin' or (service_row.payer_organization_id is not null and private.has_organization_role(service_row.payer_organization_id,array['owner','org_admin','billing_manager']::text[]))) then
+      raise exception using errcode='42501',message='Service invoice permission denied';
+    end if;
+    if service_row.status='cancelled' then raise exception using errcode='22023',message='Cancelled service orders cannot be invoiced'; end if;
+    org_id:=service_row.payer_organization_id; customer_id:=service_row.payer_user_id; currency_code:=service_row.currency;
+  else
+    raise exception using errcode='22023',message='Unsupported order type';
+  end if;
+  if exists(select 1 from public.sales_invoices where source_order_type=target_order_type and source_order_id=target_order_id) then
+    raise exception using errcode='23505',message='An invoice already exists for this order';
+  end if;
+  invoice_no:='SI-'||to_char(clock_timestamp(),'YYYYMMDDHH24MISSMS')||'-'||substr(replace(gen_random_uuid()::text,'-',''),1,6);
+  insert into public.sales_invoices(organization_id,customer_user_id,source_order_type,source_order_id,invoice_number,currency,due_on,created_by,shipping_amount)
+  values(org_id,customer_id,target_order_type,target_order_id,invoice_no,currency_code,target_due_on,actor,shipping)
+  returning id into invoice_id;
+
+  if target_order_type='product' then
+    insert into public.sales_invoice_lines(invoice_id,source_line_id,item_type,description_snapshot,sku_snapshot,unit_snapshot,quantity,unit_price,line_total,revenue_account_id)
+    select invoice_id,oi.id,'product',oi.title_snapshot,oi.sku_snapshot,'unit',oi.quantity,oi.unit_price,oi.line_total,
+      (select id from public.finance_accounts where organization_id is null and account_code='4000')
+    from public.order_items oi where oi.order_id=target_order_id;
+    if not exists(select 1 from public.sales_invoice_lines where sales_invoice_lines.invoice_id=invoice_id) then
+      raise exception using errcode='22023',message='Product order has no invoiceable lines';
+    end if;
+  else
+    select lsc.service_name,lsr.requested_quantity,service_row.total_amount
+    into service_name,service_qty,service_total
+    from public.lab_service_requests lsr
+    join public.lab_service_catalog lsc on lsc.id=lsr.service_id
+    where lsr.id=service_row.request_id;
+    if service_name is null or service_qty is null or service_qty<=0 then raise exception using errcode='22023',message='Service order details are unavailable'; end if;
+    insert into public.sales_invoice_lines(invoice_id,item_type,description_snapshot,unit_snapshot,quantity,unit_price,line_total,revenue_account_id)
+    values(invoice_id,'lab_service',service_name,'service',service_qty,service_total/service_qty,service_total,
+      (select id from public.finance_accounts where organization_id is null and account_code='4100'));
+  end if;
+  return invoice_id;
+end;
+$$;
+
+create or replace function private.finance_create_credit_note(
+  target_invoice_id uuid,target_reason text,target_lines jsonb
+) returns uuid language plpgsql security definer set search_path=''
+as $$
+declare actor uuid:=auth.uid(); inv public.sales_invoices%rowtype; line_row public.sales_invoice_lines%rowtype;
+  item jsonb; note_id uuid; note_no text; qty numeric(20,6); prior_qty numeric(20,6);
+  amount numeric(20,6); tax numeric(20,6); v_count integer:=0;
+begin
+  if actor is null then raise exception using errcode='42501',message='Authentication required'; end if;
+  select * into inv from public.sales_invoices where id=target_invoice_id for update;
+  if inv.id is null then raise exception using errcode='P0002',message='Invoice not found'; end if;
+  if not (((select auth.jwt())->'app_metadata'->>'role')='admin' or (inv.organization_id is not null and private.has_organization_role(inv.organization_id,array['owner','org_admin','billing_manager']::text[]))) then
+    raise exception using errcode='42501',message='Credit note permission denied';
+  end if;
+  if inv.status not in ('issued','partially_paid','paid') then raise exception using errcode='22023',message='Only issued invoices can be returned'; end if;
+  if nullif(trim(coalesce(target_reason,'')),'') is null or jsonb_typeof(target_lines) is distinct from 'array' or jsonb_array_length(target_lines)=0 then
+    raise exception using errcode='22023',message='A reason and at least one return line are required';
+  end if;
+  note_no:='CN-'||to_char(clock_timestamp(),'YYYYMMDDHH24MISSMS')||'-'||substr(replace(gen_random_uuid()::text,'-',''),1,6);
+  insert into public.sales_credit_notes(invoice_id,organization_id,credit_note_number,reason,currency,created_by)
+  values(inv.id,inv.organization_id,note_no,left(trim(target_reason),1000),inv.currency,actor)
+  returning id into note_id;
+  for item in select value from jsonb_array_elements(target_lines)
+  loop
+    select * into line_row from public.sales_invoice_lines
+    where id=(item->>'invoice_line_id')::uuid and invoice_id=inv.id for update;
+    if line_row.id is null then raise exception using errcode='22023',message='Return line does not belong to this invoice'; end if;
+    qty:=(item->>'quantity')::numeric;
+    if qty is null or qty<=0 then raise exception using errcode='22023',message='Return quantity must be positive'; end if;
+    select coalesce(sum(cl.quantity),0) into prior_qty
+    from public.sales_credit_note_lines cl join public.sales_credit_notes cn on cn.id=cl.credit_note_id
+    where cl.invoice_line_id=line_row.id and cn.status<>'void';
+    if prior_qty+qty>line_row.quantity then raise exception using errcode='22023',message='Returned quantity exceeds invoiced quantity'; end if;
+    amount:=round((line_row.line_total-line_row.tax_amount)/line_row.quantity*qty,6);
+    tax:=round(line_row.tax_amount/line_row.quantity*qty,6);
+    insert into public.sales_credit_note_lines(credit_note_id,invoice_line_id,quantity,unit_amount,tax_amount,line_total)
+    values(note_id,line_row.id,qty,round(amount/qty,6),tax,amount+tax);
+    v_count:=v_count+1;
+  end loop;
+  return note_id;
+end;
+$$;
+
+create or replace function public.create_finance_period(target_name text,target_start date,target_end date,target_organization_id uuid default null)
+returns uuid language sql security invoker set search_path='' as $$ select private.finance_create_period(target_name,target_start,target_end,target_organization_id); $$;
+create or replace function public.create_sales_invoice_from_order(target_order_type text,target_order_id uuid,target_due_on date default null)
+returns uuid language sql security invoker set search_path='' as $$ select private.finance_create_invoice_from_order(target_order_type,target_order_id,target_due_on); $$;
+create or replace function public.create_sales_credit_note(target_invoice_id uuid,target_reason text,target_lines jsonb)
+returns uuid language sql security invoker set search_path='' as $$ select private.finance_create_credit_note(target_invoice_id,target_reason,target_lines); $$;
+
+revoke all on function private.finance_create_period(text,date,date,uuid) from public,anon;
+revoke all on function private.finance_create_invoice_from_order(text,uuid,date) from public,anon;
+revoke all on function private.finance_create_credit_note(uuid,text,jsonb) from public,anon;
+revoke all on function public.create_finance_period(text,date,date,uuid) from public,anon;
+revoke all on function public.create_sales_invoice_from_order(text,uuid,date) from public,anon;
+revoke all on function public.create_sales_credit_note(uuid,text,jsonb) from public,anon;
+grant execute on function private.finance_create_period(text,date,date,uuid) to authenticated;
+grant execute on function private.finance_create_invoice_from_order(text,uuid,date) to authenticated;
+grant execute on function private.finance_create_credit_note(uuid,text,jsonb) to authenticated;
+grant execute on function public.create_finance_period(text,date,date,uuid) to authenticated;
+grant execute on function public.create_sales_invoice_from_order(text,uuid,date) to authenticated;
+grant execute on function public.create_sales_credit_note(uuid,text,jsonb) to authenticated;
+
