@@ -15,11 +15,15 @@ export default async function FinancePage() {
   await requireRole(['admin']);
   const supabase = await createClient();
 
-  const [partners, catalogLinks, quotes, contracts, recentResult] = await Promise.all([
+  const [partners, catalogLinks, quotes, contracts, purchaseOrders, receipts, lots, movements, recentResult] = await Promise.all([
     countRows(supabase, 'business_partners', (q) => q.in('partner_type', ['supplier', 'both'])),
     countRows(supabase, 'supplier_catalog_items'),
     countRows(supabase, 'supplier_quotes'),
     countRows(supabase, 'supplier_contracts'),
+    countRows(supabase, 'purchase_orders'),
+    countRows(supabase, 'goods_receipts'),
+    countRows(supabase, 'inventory_lots'),
+    countRows(supabase, 'stock_movements'),
     supabase
       .from('business_partners')
       .select('id, display_name, supplier_role, status, created_at')
@@ -34,6 +38,10 @@ export default async function FinancePage() {
     { label: 'ارتباط کالا و تأمین‌کننده', value: catalogLinks, note: 'مواد، محصولات و تجهیزات' },
     { label: 'استعلام‌های قیمت', value: quotes, note: 'با تاریخ اعتبار و شرایط خرید' },
     { label: 'قراردادهای تأمین', value: contracts, note: 'پیش‌نویس تا قرارداد فعال' },
+    { label: 'سفارش‌های خرید', value: purchaseOrders, note: 'ثبت سفارش و پیگیری تأمین' },
+    { label: 'رسیدهای کالا', value: receipts, note: 'دریافت و کنترل محموله' },
+    { label: 'لات‌های انبار', value: lots, note: 'ردیابی بچ و تاریخ انقضا' },
+    { label: 'گردش‌های موجودی', value: movements, note: 'دفتر تغییرات موجودی' },
   ];
 
   return (
@@ -46,8 +54,8 @@ export default async function FinancePage() {
       </header>
 
       <div className="finance-notice">
-        فاز اول زیرساخت تأمین‌کنندگان فعال شده است. آمار زیر مستقیماً از Supabase خوانده می‌شود؛
-        بخش‌های فاکتور، دفتر حسابداری و تحلیل سود پس از تکمیل اتصال سفارش‌ها فعال خواهند شد.
+        زیرساخت تأمین‌کنندگان و پایه خرید/انبار در پایگاه داده ایجاد شده است. آمار زیر مستقیماً از Supabase خوانده می‌شود؛
+        ثبت گردش موجودی فقط از مسیرهای کنترل‌شده انجام خواهد شد. فاکتور، دفتر حسابداری و تحلیل سود در فازهای بعدی متصل می‌شوند.
       </div>
 
       <section className="finance-metrics" aria-label="آمار زیرساخت تأمین">
@@ -96,7 +104,7 @@ export default async function FinancePage() {
         </div>
         <div className="finance-module-grid">
           <article><span className="finance-state is-active">زیرساخت اولیه</span><h3>تأمین‌کنندگان و استعلام قیمت</h3><p>ثبت تولیدکننده، واردکننده، کالاهای قابل تأمین، قیمت‌های پیشنهادی و قراردادها.</p></article>
-          <article><span className="finance-state">مرحله بعد</span><h3>خرید و انبار</h3><p>سفارش خرید، رسید کالا، بچ/لات، کنترل کیفیت و بهای تمام‌شده تحویل‌شده.</p></article>
+          <article><span className="finance-state is-active">زیرساخت دیتابیس</span><h3>خرید و انبار</h3><p>جداول سفارش خرید، رسید کالا، لات، گردش موجودی و کنترل ارتباط سازمانی ایجاد شده‌اند؛ گردش‌ها تا تکمیل عملیات ثبت کنترل‌شده، فقط‌خواندنی هستند.</p></article>
           <article><span className="finance-state">مرحله بعد</span><h3>فروش و حسابداری</h3><p>اتصال سفارش‌های موجود به فاکتور، دریافت‌ها، مطالبات و دفتر مالی دوبل.</p></article>
           <article><span className="finance-state">مرحله بعد</span><h3>مصرف و هوش تجاری</h3><p>ردیابی مصرف بر اساس سازمان، آزمایشگاه و آزمایش؛ تحلیل سود و پیشنهاد خرید.</p></article>
         </div>
