@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { buildTitrationCurve, calculateStrongAcidBaseTitration } from '../../../../lib/chemistry/strong-acid-base-titration.mjs';
+import { useEffect, useRef, useState } from 'react';
+import { calculateStrongAcidBaseTitration } from '../../../../lib/chemistry/strong-acid-base-titration.mjs';
 import { createTitrationRun, updateTitrationRun } from './actions';
 
 const initialParameters = { acidConcentration: 0.1, acidVolumeMl: 25, baseConcentration: 0.1, stepVolumeMl: 0.5 };
@@ -9,9 +9,6 @@ const fmt = (value, digits = 2) => Number(value).toLocaleString('fa-IR', { maxim
 
 function TitrationChart({ observations, equivalenceVolumeMl }) {
   const maxX = Math.max(equivalenceVolumeMl * 1.8, observations.at(-1)?.addedBaseVolumeMl ?? 0, 1);
-  const curve = useMemo(() => buildTitrationCurve({
-    acidConcentration: 0.1, acidVolumeMl: 25, baseConcentration: 0.1,
-  }, 1), []);
   const points = observations.map((point) => ({
     x: 54 + point.addedBaseVolumeMl / maxX * 490,
     y: 200 - point.pH / 14 * 170,
@@ -133,7 +130,7 @@ export default function TitrationLab({ recentRuns }) {
     </section>
 
     {run && <section className="lab-panel"><div className="lab-section-title"><div><span className="lab-kicker">۳ · نتیجه و خطا</span><h2>گزارش آزمایش</h2></div><span className="lab-save-label">ذخیره‌شده در حساب شما</span></div>
-      <div className="lab-report-grid"><div><h3>مواد و پارامترها</h3><p>۲۵ mL محلول HCl {fmt(parameters.acidConcentration, 3)} M؛ تیترکننده NaOH {fmt(parameters.baseConcentration, 3)} M.</p><p>حجم نظری هم‌ارزی: {fmt(equivalenceVolumeMl)} mL؛ حجم کل در آخرین داده: {fmt(reagentState.totalVolumeMl)} mL.</p></div>
+      <div className="lab-report-grid"><div><h3>مواد و پارامترها</h3><p>{fmt(parameters.acidVolumeMl)} mL محلول HCl {fmt(parameters.acidConcentration, 3)} M؛ تیترکننده NaOH {fmt(parameters.baseConcentration, 3)} M.</p><p>حجم نظری هم‌ارزی: {fmt(equivalenceVolumeMl)} mL؛ حجم کل در آخرین داده: {fmt(reagentState.totalVolumeMl)} mL.</p></div>
       <div><h3>نتیجه‌گیری محاسباتی</h3><p>آخرین وضعیت: {reagentState.region === 'before' ? 'اسید در اضافی است' : reagentState.region === 'after' ? 'باز در اضافی است' : 'نقطه هم‌ارزی'}. pH محاسبه‌شده: {fmt(reagentState.pH, 3)}.</p><p>نقطه هم‌ارزی از برابری مول‌های اسید و باز به دست می‌آید؛ برای مشاهده داده‌های اطراف آن، افزودن را با گام کوچک انجام دهید.</p></div></div>
       <h3 className="lab-errors-title">منابع خطای آزمایش واقعی</h3><ul className="lab-errors-list"><li>خطای خواندن بورت یا عبور از نقطه هم‌ارزی در گام حجمی بزرگ</li><li>کالیبره نبودن الکترود pH و آلودگی یا باقی‌مانده محلول</li><li>تغییر دما و غیرایده‌آل بودن فعالیت یون‌ها؛ مدل حاضر محلول ایده‌آل در ۲۵°C است</li></ul>
       <div className="lab-data-table-wrap"><table className="lab-data-table"><thead><tr><th>حجم NaOH (mL)</th><th>pH</th><th>ناحیه</th></tr></thead><tbody>{observations.slice(-8).reverse().map((point, index) => <tr key={observations.length - index}><td>{fmt(point.addedBaseVolumeMl, 3)}</td><td>{fmt(point.pH, 4)}</td><td>{point.region === 'before' ? 'پیش از هم‌ارزی' : point.region === 'after' ? 'پس از هم‌ارزی' : 'هم‌ارزی'}</td></tr>)}</tbody></table></div>
