@@ -8,7 +8,7 @@ import threading
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -111,7 +111,7 @@ def synthesize(request: SpeechRequest):
             raise HTTPException(status_code=504, detail="Speech generation timed out.") from exc
         if result.returncode != 0 or not output_path.exists():
             raise HTTPException(status_code=502, detail="Persian speech generation failed.")
-        return FileResponse(output_path, media_type="audio/wav", filename="modern-shimi-response.wav")
+        return Response(output_path.read_bytes(), media_type="audio/wav", headers={"Content-Disposition": 'inline; filename="modern-shimi-response.wav"'})
 
 
 @app.get("/")
