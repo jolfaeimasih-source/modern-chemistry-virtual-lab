@@ -3,6 +3,7 @@ import { requireRole } from '../../../lib/auth/guards';
 import { createClient } from '../../../lib/supabase/server';
 
 const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
+const money = (value, currency) => `${number(value)} ${currency || ''}`.trim();
 
 async function countRows(supabase, table, configure) {
   let query = supabase.from(table).select('id', { count: 'exact', head: true });
@@ -15,25 +16,43 @@ export default async function FinancePage() {
   await requireRole(['admin']);
   const supabase = await createClient();
 
-  const [partners, catalogLinks, quotes, contracts, recentResult] = await Promise.all([
+  const [
+    partners, catalogLinks, quotes, contracts,
+    purchaseOrders, goodsReceipts, inventoryLots, stockMovements,
+    recentPartnerResult, recentOrderResult,
+  ] = await Promise.all([
     countRows(supabase, 'business_partners', (q) => q.in('partner_type', ['supplier', 'both'])),
     countRows(supabase, 'supplier_catalog_items'),
     countRows(supabase, 'supplier_quotes'),
     countRows(supabase, 'supplier_contracts'),
+    countRows(supabase, 'purchase_orders'),
+    countRows(supabase, 'goods_receipts'),
+    countRows(supabase, 'inventory_lots'),
+    countRows(supabase, 'stock_movements'),
     supabase
       .from('business_partners')
       .select('id, display_name, supplier_role, status, created_at')
       .in('partner_type', ['supplier', 'both'])
       .order('created_at', { ascending: false })
       .limit(6),
+    supabase
+      .from('purchase_orders')
+      .select('id, purchase_order_number, status, total_amount, currency, created_at')
+      .order('created_at', { ascending: false })
+      .limit(6),
   ]);
 
-  const recentPartners = recentResult.error ? [] : recentResult.data ?? [];
+  const recentPartners = recentPartnerResult.error ? [] : recentPartnerResult.data ?? [];
+  const recentOrders = recentOrderResult.error ? [] : recentOrderResult.data ?? [];
   const metrics = [
     { label: 'تأمین‌کنندگان ثبت‌شده', value: partners, note: 'تولیدکننده، واردکننده و توزیع‌کننده' },
     { label: 'ارتباط کالا و تأمین‌کننده', value: catalogLinks, note: 'مواد، محصولات و تجهیزات' },
     { label: 'استعلام‌های قیمت', value: quotes, note: 'با تاریخ اعتبار و شرایط خرید' },
     { label: 'قراردادهای تأمین', value: contracts, note: 'پیش‌نویس تا قرارداد فعال' },
+    { label: 'سفارش‌های خرید', value: purchaseOrders, note: 'ثبت و پیگیری سفارش تأمین' },
+    { label: 'رسیدهای دریافت', value: goodsReceipts, note: 'ثبت دریافت و کنترل کیفیت' },
+    { label: 'لات‌های انبار', value: inventoryLots, note: 'ردیابی سری ساخت و انقضا' },
+    { label: 'گردش‌های موجودی', value: stockMovements, note: 'دفتر تغییرات مقدار موجودی' },
   ];
 
   return (
@@ -46,11 +65,11 @@ export default async function FinancePage() {
       </header>
 
       <div className="finance-notice">
-        فاز اول زیرساخت تأمین‌کنندگان فعال شده است. آمار زیر مستقیماً از Supabase خوانده می‌شود؛
-        بخش‌های فاکتور، دفتر حسابداری و تحلیل سود پس از تکمیل اتصال سفارش‌ها فعال خواهند شد.
+        زیرساخت تأمین، سفارش خرید و موجودی به پایگاه داده متصل است. ثبت رسید نهایی و گردش موجودی باید از مسیرهای کنترل‌شده انجام شود؛
+        ثبت فروش، فاکتور، دریافت وجه و دفتر حسابداری در فازهای بعدی تکمیل می‌شود.
       </div>
 
-      <section className="finance-metrics" aria-label="آمار زیرساخت تأمین">
+      <section className="finance-metrics" aria-label="آمار مالی و زنجیره تأمین">
         {metrics.map((metric) => (
           <article className="finance-metric" key={metric.label}>
             <span>{metric.label}</span>
@@ -63,13 +82,37 @@ export default async function FinancePage() {
       <section className="finance-panel">
         <div className="finance-panel-heading">
           <div>
+            <span className="eyebrow">PURCHASE ORDERS</span>
+            <h2>آخرین سفارش‌های خرید</h2>
+          </div>
+          <span className="finance-status">اتصال زنده به Supabase</span>
+        </div>
+        {recentOrders.length === 0 ? (
+          <p className="finance-empty">هنوز سفارش خریدی ثبت نشده است.</p>
+        ) : (
+          <div className="finance-partner-list">
+            {recentOrders.map((order) => (
+              <article className="finance-partner-row" key={order.id}>
+                <div>
+                  <strong>{order.purchase_order_number}</strong>
+                  <small>{money(order.total_amount, order.currency)} · {new Date(order.created_at).toLocaleDateString('fa-IR')}</small>
+                </div>
+                <span className="finance-state">{order.status}</span>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="finance-panel">
+        <div className="finance-panel-heading">
+          <div>
             <span className="eyebrow">SUPPLIER DIRECTORY</span>
             <h2>آخرین تأمین‌کنندگان</h2>
           </div>
-          <span className="finance-status">اتصال زنده به پایگاه داده</span>
         </div>
         {recentPartners.length === 0 ? (
-          <p className="finance-empty">هنوز تأمین‌کننده‌ای ثبت نشده است. پس از تکمیل فرم ثبت، اطلاعات در این بخش نمایش داده می‌شود.</p>
+          <p className="finance-empty">هنوز تأمین‌کننده‌ای ثبت نشده است.</p>
         ) : (
           <div className="finance-partner-list">
             {recentPartners.map((partner) => (
@@ -95,8 +138,8 @@ export default async function FinancePage() {
           </div>
         </div>
         <div className="finance-module-grid">
-          <article><span className="finance-state is-active">زیرساخت اولیه</span><h3>تأمین‌کنندگان و استعلام قیمت</h3><p>ثبت تولیدکننده، واردکننده، کالاهای قابل تأمین، قیمت‌های پیشنهادی و قراردادها.</p></article>
-          <article><span className="finance-state">مرحله بعد</span><h3>خرید و انبار</h3><p>سفارش خرید، رسید کالا، بچ/لات، کنترل کیفیت و بهای تمام‌شده تحویل‌شده.</p></article>
+          <article><span className="finance-state is-active">زیرساخت موجود</span><h3>تأمین‌کنندگان و استعلام قیمت</h3><p>ثبت تولیدکننده، واردکننده، کالاهای قابل تأمین، قیمت‌های پیشنهادی و قراردادها.</p></article>
+          <article><span className="finance-state is-active">زیرساخت موجود</span><h3>سفارش خرید و انبار</h3><p>سفارش خرید، رسید کالا، بچ/لات، کنترل کیفیت و دفتر گردش موجودی؛ تکمیل گردش امن دریافت در فاز جاری.</p></article>
           <article><span className="finance-state">مرحله بعد</span><h3>فروش و حسابداری</h3><p>اتصال سفارش‌های موجود به فاکتور، دریافت‌ها، مطالبات و دفتر مالی دوبل.</p></article>
           <article><span className="finance-state">مرحله بعد</span><h3>مصرف و هوش تجاری</h3><p>ردیابی مصرف بر اساس سازمان، آزمایشگاه و آزمایش؛ تحلیل سود و پیشنهاد خرید.</p></article>
         </div>
