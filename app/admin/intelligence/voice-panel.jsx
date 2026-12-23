@@ -7,6 +7,7 @@ export default function VoicePanel() {
   const [busy, setBusy] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [answer, setAnswer] = useState('');
+  const [history, setHistory] = useState([]);
   const [error, setError] = useState('');
   const [audioUrl, setAudioUrl] = useState('');
   const recorder = useRef(null);
@@ -50,11 +51,13 @@ export default function VoicePanel() {
       const form = new FormData();
       const extension = blob.type.includes('mp4') ? 'm4a' : 'webm';
       form.append('audio', blob, `voice.${extension}`);
+      form.append('history', JSON.stringify(history.slice(-10)));
       const response = await fetch('/api/voice/chat', { method: 'POST', body: form });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'پردازش صوت ناموفق بود.');
       setTranscript(data.transcript);
       setAnswer(data.response);
+      setHistory((previous) => [...previous, { role: 'user', content: data.transcript }, { role: 'assistant', content: data.response }].slice(-12));
       const speech = await fetch('/api/voice/speech', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -92,8 +95,7 @@ export default function VoicePanel() {
         {recording && <span role="status">در حال ضبط؛ پس از پایان صحبت دکمه را بزنید.</span>}
       </div>
       {error && <div className="intelligence-notice" role="alert">{error}</div>}
-      {transcript && <article className="intelligence-list-row"><div><strong>آنچه شنیده شد</strong><p dir="rtl">{transcript}</p></div></article>}
-      {answer && <article className="intelligence-list-row"><div><strong>پاسخ هوش مرکزی</strong><p dir="rtl">{answer}</p>{audioUrl && <audio controls src={audioUrl} preload="none">پخش صوت پشتیبانی نمی‌شود.</audio>}</div></article>}
+      {history.length > 0 && <div className="intelligence-agent-grid">{history.map((item, index) => <article className="intelligence-agent-card" key={`${index}-${item.role}`}><span className="intelligence-agent-category">{item.role === 'user' ? 'گفتار شما' : 'هوش مرکزی'}</span><p dir="rtl">{item.content}</p>{item.role === 'assistant' && index === history.length - 1 && audioUrl && <audio controls src={audioUrl} preload="none">پخش صوت پشتیبانی نمی‌شود.</audio>}</article>)}</div>}
     </section>
   );
 }
