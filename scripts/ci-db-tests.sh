@@ -3,8 +3,8 @@ set -euo pipefail
 
 # Replay the exact tracked migration ledger in lexical/version order.
 mapfile -t migrations < <(find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort)
-if [[ "${#migrations[@]}" -ne 53 ]]; then
-  echo "Expected 53 migrations matching the deployed Supabase ledger; found ${#migrations[@]}." >&2
+if [[ "${#migrations[@]}" -ne 54 ]]; then
+  echo "Expected 54 migrations matching the deployed Supabase ledger; found ${#migrations[@]}." >&2
   exit 1
 fi
 
