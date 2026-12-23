@@ -205,7 +205,10 @@ begin
   if nullif(trim(coalesce(target_receipt_number,'')),'') is null or length(target_receipt_number)>100 then
     raise exception using errcode='22023', message='A valid receipt number is required';
   end if;
-  if jsonb_typeof(target_lines) is distinct from 'array' or jsonb_array_length(target_lines)=0 then
+  if jsonb_typeof(target_lines) is distinct from 'array' then
+    raise exception using errcode='22023', message='Goods receipt lines must be a JSON array';
+  end if;
+  if jsonb_array_length(target_lines)=0 then
     raise exception using errcode='22023', message='At least one goods receipt line is required';
   end if;
 
