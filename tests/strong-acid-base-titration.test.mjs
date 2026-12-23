@@ -9,7 +9,7 @@ test('پیش از هم‌ارزی: غلظت H+ با حجم کل محاسبه م�
   assert.equal(point.region, 'before');
   assert.ok(Math.abs(point.totalVolumeMl - 35) < 1e-12);
   assert.ok(Math.abs(point.pH - 1.367976786) < 1e-8);
-  assert.equal(point.equivalenceVolumeMl, 25);
+  assert.ok(Math.abs(point.equivalenceVolumeMl - 25) < 1e-12);
 });
 
 test('در هم‌ارزی اسید قوی و باز قوی در ۲۵ درجه pH برابر ۷ است', () => {
