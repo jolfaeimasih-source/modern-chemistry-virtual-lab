@@ -1,5 +1,5 @@
 begin;
-select plan(29);
+select plan(30);
 select ok(to_regclass('public.purchase_orders') is not null,'purchase orders exist');
 select ok(to_regclass('public.purchase_order_lines') is not null,'purchase order lines exist');
 select ok(to_regclass('public.goods_receipts') is not null,'goods receipts exist');
@@ -30,5 +30,6 @@ select ok(exists(select 1 from pg_trigger where tgname='finance_purchase_order_s
 select ok(exists(select 1 from pg_trigger where tgname='finance_purchase_order_line_scope_guard' and not tgisinternal),'purchase order line supplier guard exists');
 select ok(exists(select 1 from pg_trigger where tgname='finance_goods_receipt_line_scope_guard' and not tgisinternal),'goods receipt line order guard exists');
 select ok(exists(select 1 from pg_trigger where tgname='finance_stock_movement_scope_guard' and not tgisinternal),'stock movement tenant guard exists');
+select ok(exists(select 1 from pg_indexes where schemaname='public' and indexname='purchase_orders_created_by_idx'),'purchase order audit foreign key is indexed');
 select * from finish();
 rollback;
