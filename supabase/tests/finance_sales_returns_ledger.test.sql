@@ -1,5 +1,5 @@
 begin;
-select plan(66);
+select plan(62);
 
 select ok(to_regclass('public.finance_accounts') is not null,'finance accounts table exists');
 select ok(to_regclass('public.finance_periods') is not null,'finance periods table exists');
