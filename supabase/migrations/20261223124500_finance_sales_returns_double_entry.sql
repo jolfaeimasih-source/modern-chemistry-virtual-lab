@@ -383,6 +383,11 @@ begin
   elsif not (((select auth.jwt())->'app_metadata'->>'role')='admin' or private.has_organization_role(target_organization_id,array['owner','org_admin','billing_manager']::text[])) then
     raise exception using errcode='42501',message='Finance period permission denied';
   end if;
+  if exists(select 1 from public.finance_periods p
+    where p.organization_id is not distinct from target_organization_id
+      and daterange(p.starts_on,p.ends_on,'[]') && daterange(target_start,target_end,'[]')) then
+    raise exception using errcode='23P01',message='Finance period overlaps an existing period';
+  end if;
   insert into public.finance_periods(organization_id,period_name,starts_on,ends_on,created_by)
   values(target_organization_id,trim(target_name),target_start,target_end,actor) returning id into new_id;
   perform private.finance_audit_event(target_organization_id,'finance_period',new_id,'finance_period.created','Finance period created',jsonb_build_object('name',trim(target_name),'starts_on',target_start,'ends_on',target_end));
