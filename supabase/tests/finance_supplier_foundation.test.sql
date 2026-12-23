@@ -1,5 +1,5 @@
 begin;
-select plan(16);
+select plan(19);
 
 select ok(to_regclass('public.business_partners') is not null, 'business partner master exists');
 select ok(to_regclass('public.supplier_catalog_items') is not null, 'supplier catalog mapping exists');
@@ -20,6 +20,9 @@ select ok(exists(select 1 from pg_constraint where conrelid='public.supplier_cat
 select ok(exists(select 1 from pg_constraint where conrelid='public.supplier_quotes'::regclass and conname='supplier_quote_dates_check'), 'supplier quote validity dates are constrained');
 select ok(exists(select 1 from pg_constraint where conrelid='public.supplier_contracts'::regclass and conname='supplier_contract_dates_check'), 'supplier contract dates are constrained');
 select ok(exists(select 1 from pg_indexes where schemaname='public' and indexname='supplier_quotes_item_validity_idx'), 'supplier quote comparison index exists');
+select is((select count(*)::int from pg_indexes where schemaname='public' and indexname in ('supplier_catalog_items_product_unique','supplier_catalog_items_material_unique','supplier_catalog_items_equipment_unique')), 3, 'supplier catalog links are uniquely constrained by target type');
+select ok(not has_column_privilege('authenticated','public.supplier_contracts','status','INSERT'), 'clients cannot self-activate supplier contracts');
+select ok(not has_column_privilege('authenticated','public.supplier_contracts','approved_by','UPDATE'), 'clients cannot forge contract approvers');
 
 select * from finish();
 rollback;
