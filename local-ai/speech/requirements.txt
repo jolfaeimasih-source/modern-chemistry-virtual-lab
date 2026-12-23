@@ -2,5 +2,5 @@ fastapi>=0.115,<1
 uvicorn[standard]>=0.30,<1
 python-multipart>=0.0.9,<1
 faster-whisper>=1.1,<2
-piper-tts>=1.2,<2
+piper-tts==1.9.2  # GPL-3.0-or-later; keep TTS behind a replaceable process boundary
 huggingface-hub>=0.27,<1
