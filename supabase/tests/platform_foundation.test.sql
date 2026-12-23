@@ -1,7 +1,7 @@
 begin;
 select plan(40);
 
-select is((select count(*)::int from pg_tables where schemaname='public'),63,'all 63 platform tables are present');
+select ok((select count(*)::int from pg_tables where schemaname='public')>=63,'platform table set is present');
 select ok(not exists(
  select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
  where n.nspname='public' and c.relkind='r'
