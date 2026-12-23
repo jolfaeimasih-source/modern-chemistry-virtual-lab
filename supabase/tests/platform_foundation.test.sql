@@ -1,12 +1,12 @@
 begin;
-select plan(37);
+select plan(40);
 
-select is((select count(*)::int from pg_tables where schemaname='public'),62,'all 62 platform tables are present');
+select is((select count(*)::int from pg_tables where schemaname='public'),63,'all 63 platform tables are present');
 select ok(not exists(
  select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
  where n.nspname='public' and c.relkind='r'
  and c.relname=any(array[
- 'organization_member_events','organization_join_requests','conversations','conversation_members','messages','organization_announcements','notifications',
+ 'organization_member_events','organization_join_requests','organization_join_request_events','conversations','conversation_members','messages','organization_announcements','notifications',
  'research_projects','project_members','experiment_protocols','experiment_runs','experiment_observations','experiment_results','safety_assessments','research_articles','article_versions','article_collaborators','review_requests','review_comments','research_citations',
  'equipment_catalog','equipment_assets','materials_catalog','organization_equipment_inventory','organization_material_inventory','equipment_reservations','project_assets',
  'physical_lab_profiles','lab_service_catalog','lab_service_availability','lab_service_requests','lab_service_quotes','lab_service_orders','lab_result_deliveries',
@@ -30,12 +30,15 @@ select ok(exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronames
 select ok(exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='accept_lab_service_quote'),'lab service quote acceptance RPC exists');
 select ok(exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='checkout_product_cart'),'product checkout RPC exists');
 select ok(exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='verify_physical_lab'),'physical lab verification RPC exists');
+select ok(exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='resubmit_organization_join_request'),'join request resubmission RPC exists');
+select ok(exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='suspend_organization_membership'),'membership suspension RPC exists');
 
 select ok(exists(select 1 from pg_trigger where tgname='audit_research_projects' and not tgisinternal),'research project audit trigger exists');
 select ok(exists(select 1 from pg_trigger where tgname='physical_experiment_safety_gate' and not tgisinternal),'physical experiment safety gate exists');
 select ok(exists(select 1 from pg_trigger where tgname='experiment_result_provenance_guard' and not tgisinternal),'experiment provenance trigger exists');
 select ok(exists(select 1 from pg_trigger where tgname='message_notification_fanout' and not tgisinternal),'message notification trigger exists');
 select ok(exists(select 1 from pg_trigger where tgname='announcement_notification_fanout' and not tgisinternal),'announcement notification trigger exists');
+select ok(exists(select 1 from pg_trigger where tgname='organization_join_request_event_capture' and not tgisinternal),'join request history trigger exists');
 
 select ok(not has_table_privilege('authenticated','public.audit_events','INSERT'),'clients cannot write audit events directly');
 select ok(not has_column_privilege('authenticated','public.organization_api_clients','key_hash','SELECT'),'API client key hashes are not readable by clients');
