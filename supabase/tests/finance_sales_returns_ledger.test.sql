@@ -1,5 +1,5 @@
 begin;
-select plan(62);
+select plan(63);
 
 select ok(to_regclass('public.finance_accounts') is not null,'finance accounts table exists');
 select ok(to_regclass('public.finance_periods') is not null,'finance periods table exists');
@@ -72,6 +72,8 @@ select ok(exists(select 1 from pg_indexes where schemaname='public' and indexnam
 
 select ok(exists(select 1 from pg_constraint where conrelid='public.journal_lines'::regclass and contype='c'),'journal lines enforce one-sided debit/credit amounts');
 select ok(exists(select 1 from pg_constraint where conrelid='public.sales_invoices'::regclass and conname='sales_invoices_source_order_type_source_order_id_key'),'one invoice per source order is enforced');
+
+select ok(to_regprocedure('private.finance_audit_event(uuid,text,uuid,text,text,jsonb)') is not null,'finance workflows have a centralized audit writer');
 
 select * from finish();
 rollback;
