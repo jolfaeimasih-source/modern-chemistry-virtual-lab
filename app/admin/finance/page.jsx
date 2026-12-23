@@ -19,8 +19,8 @@ export default async function FinancePage() {
   const [
     partners, catalogLinks, quotes, contracts,
     purchaseOrders, goodsReceipts, inventoryLots, stockMovements,
-    invoices, creditNotes, journalEntries,
-    recentPartnerResult, recentOrderResult, recentInvoiceResult,
+    invoices, creditNotes, journalEntries, paymentAllocations, paymentRefunds, bankStatements, returnReceipts,
+    recentPartnerResult, recentOrderResult, recentInvoiceResult, recentRefundResult,
   ] = await Promise.all([
     countRows(supabase, 'business_partners', (q) => q.in('partner_type', ['supplier', 'both'])),
     countRows(supabase, 'supplier_catalog_items'),
@@ -33,6 +33,10 @@ export default async function FinancePage() {
     countRows(supabase, 'sales_invoices'),
     countRows(supabase, 'sales_credit_notes'),
     countRows(supabase, 'journal_entries', (q) => q.eq('status', 'posted')),
+    countRows(supabase, 'payment_allocations'),
+    countRows(supabase, 'payment_refunds'),
+    countRows(supabase, 'bank_statement_imports', (q) => q.eq('status', 'reconciled')),
+    countRows(supabase, 'sales_return_stock_receipts'),
     supabase
       .from('business_partners')
       .select('id, display_name, supplier_role, status, created_at')
@@ -49,11 +53,17 @@ export default async function FinancePage() {
       .select('id, invoice_number, status, total_amount, currency, created_at')
       .order('created_at', { ascending: false })
       .limit(6),
+    supabase
+      .from('payment_refunds')
+      .select('id, amount, currency, status, reason, requested_at')
+      .order('requested_at', { ascending: false })
+      .limit(6),
   ]);
 
   const recentPartners = recentPartnerResult.error ? [] : recentPartnerResult.data ?? [];
   const recentOrders = recentOrderResult.error ? [] : recentOrderResult.data ?? [];
   const recentInvoices = recentInvoiceResult.error ? [] : recentInvoiceResult.data ?? [];
+  const recentRefunds = recentRefundResult.error ? [] : recentRefundResult.data ?? [];
   const metrics = [
     { label: 'تأمین‌کنندگان ثبت‌شده', value: partners, note: 'تولیدکننده، واردکننده و توزیع‌کننده' },
     { label: 'ارتباط کالا و تأمین‌کننده', value: catalogLinks, note: 'مواد، محصولات و تجهیزات' },
@@ -66,6 +76,10 @@ export default async function FinancePage() {
     { label: 'فاکتورهای فروش', value: invoices, note: 'متصل به سفارش کالا و خدمات' },
     { label: 'برگشت‌های فروش', value: creditNotes, note: 'اسناد اصلاحی و برگشت' },
     { label: 'اسناد روزنامه قطعی', value: journalEntries, note: 'ثبت‌های متوازن بدهکار و بستانکار' },
+    { label: 'تخصیص‌های پرداخت', value: paymentAllocations, note: 'تطبیق دریافت با فاکتور' },
+    { label: 'درخواست‌های استرداد', value: paymentRefunds, note: 'درخواست و نتیجهٔ تأییدشدهٔ درگاه' },
+    { label: 'صورت‌حساب‌های بانکی تطبیق‌شده', value: bankStatements, note: 'همه ردیف‌ها تطبیق و قطعی شده‌اند' },
+    { label: 'رسیدهای برگشت کالا', value: returnReceipts, note: 'تفکیک مقدار پذیرفته و مردود' },
   ];
 
   return (
@@ -78,7 +92,7 @@ export default async function FinancePage() {
       </header>
 
       <div className="finance-notice">
-        زیرساخت خرید و موجودی، فاکتور فروش، برگشت از فروش و دفتر روزنامه دوبل ایجاد شده است. قطعی‌سازی اسناد فقط از مسیرهای کنترل‌شده و در دوره مالی باز انجام می‌شود؛ تخصیص دریافت‌ها و تطبیق پرداخت در گام بعد تکمیل خواهد شد.
+        زیرساخت خرید و موجودی، فاکتور و برگشت فروش، تخصیص پرداخت، ثبت درخواست استرداد، تطبیق صورت‌حساب بانکی و دفتر روزنامه دوبل ایجاد شده است. ثبت استرداد فقط پس از تأیید واقعی درگاه قطعی می‌شود؛ سامانه به‌تنهایی پول جابه‌جا نمی‌کند.
       </div>
 
       <section className="finance-metrics" aria-label="آمار مالی و زنجیره تأمین">
@@ -143,6 +157,30 @@ export default async function FinancePage() {
       <section className="finance-panel">
         <div className="finance-panel-heading">
           <div>
+            <span className="eyebrow">PAYMENT REFUNDS</span>
+            <h2>آخرین درخواست‌های استرداد</h2>
+          </div>
+        </div>
+        {recentRefunds.length === 0 ? (
+          <p className="finance-empty">هنوز درخواست استردادی ثبت نشده است.</p>
+        ) : (
+          <div className="finance-partner-list">
+            {recentRefunds.map((refund) => (
+              <article className="finance-partner-row" key={refund.id}>
+                <div>
+                  <strong>{money(refund.amount, refund.currency)}</strong>
+                  <small>{refund.reason}</small>
+                </div>
+                <span className="finance-state">{refund.status}</span>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="finance-panel">
+        <div className="finance-panel-heading">
+          <div>
             <span className="eyebrow">SUPPLIER DIRECTORY</span>
             <h2>آخرین تأمین‌کنندگان</h2>
           </div>
@@ -176,7 +214,7 @@ export default async function FinancePage() {
         <div className="finance-module-grid">
           <article><span className="finance-state is-active">زیرساخت موجود</span><h3>تأمین‌کنندگان و استعلام قیمت</h3><p>ثبت تولیدکننده، واردکننده، کالاهای قابل تأمین، قیمت‌های پیشنهادی و قراردادها.</p></article>
           <article><span className="finance-state is-active">زیرساخت موجود</span><h3>سفارش خرید و انبار</h3><p>سفارش خرید، رسید کالا، بچ/لات، کنترل کیفیت و دفتر گردش موجودی؛ تکمیل گردش امن دریافت در فاز جاری.</p></article>
-          <article><span className="finance-state is-active">پایه ایجاد شد</span><h3>فروش، برگشت و دفتر دوبل</h3><p>فاکتور از سفارش، برگشت کنترل‌شده، دوره مالی و ثبت متوازن بدهکار/بستانکار؛ تخصیص پرداخت در ادامه.</p></article>
+          <article><span className="finance-state is-active">زیرساخت ایجاد شد</span><h3>فروش، پرداخت و تطبیق بانکی</h3><p>فاکتور، برگشت، تخصیص پرداخت، درخواست و تأیید استرداد، تطبیق صورت‌حساب و ثبت دوبل.</p></article>
           <article><span className="finance-state">مرحله بعد</span><h3>مصرف و هوش تجاری</h3><p>ردیابی مصرف بر اساس سازمان، آزمایشگاه و آزمایش؛ تحلیل سود و پیشنهاد خرید.</p></article>
         </div>
       </section>
