@@ -456,7 +456,7 @@ begin
   perform private.finance_audit_event(org_id,'sales_invoice',invoice_id,'sales_invoice.draft_created','Draft sales invoice created from order',jsonb_build_object('order_type',target_order_type,'order_id',target_order_id,'invoice_number',invoice_no));
   return invoice_id;
 end;
-$;
+$$;
 
 create or replace function private.finance_create_credit_note(
   target_invoice_id uuid,target_reason text,target_lines jsonb
@@ -500,7 +500,7 @@ begin
   perform private.finance_audit_event(inv.organization_id,'sales_credit_note',note_id,'sales_credit_note.draft_created','Draft sales credit note created',jsonb_build_object('invoice_id',inv.id,'reason',left(trim(target_reason),1000),'line_count',v_count));
   return note_id;
 end;
-$;
+$$;
 
 create or replace function public.create_finance_period(target_name text,target_start date,target_end date,target_organization_id uuid default null)
 returns uuid language sql security invoker set search_path='' as $$ select private.finance_create_period(target_name,target_start,target_end,target_organization_id); $$;
