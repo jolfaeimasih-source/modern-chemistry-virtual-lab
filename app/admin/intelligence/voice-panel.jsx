@@ -48,7 +48,8 @@ export default function VoicePanel() {
     setBusy(true);
     try {
       const form = new FormData();
-      form.append('audio', blob, 'voice.webm');
+      const extension = blob.type.includes('mp4') ? 'm4a' : 'webm';
+      form.append('audio', blob, `voice.${extension}`);
       const response = await fetch('/api/voice/chat', { method: 'POST', body: form });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'پردازش صوت ناموفق بود.');
