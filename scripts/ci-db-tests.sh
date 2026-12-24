@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Replay the exact tracked migration ledger in lexical/version order.
+# Replay the tracked migration set in lexical/version order, including the employee operations migration.
 mapfile -t migrations < <(find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort)
-if [[ "${#migrations[@]}" -ne 55 ]]; then
-  echo "Expected 55 migrations matching the deployed Supabase ledger; found ${#migrations[@]}." >&2
+if [[ "${#migrations[@]}" -ne 56 ]]; then
+  echo "Expected 56 tracked migrations for this CI fixture; found ${#migrations[@]}." >&2
   exit 1
 fi
 
