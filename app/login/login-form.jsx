@@ -72,6 +72,7 @@ export default function LoginForm() {
           <div className="field"><label htmlFor="password">رمز عبور</label><input id="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e=>setPassword(e.target.value)} required minLength={8} placeholder="حداقل ۸ کاراکتر" dir="ltr"/></div>
           <button className="submit" type="submit" disabled={busy}>{busy ? 'لطفاً صبر کنید…' : mode === 'login' ? 'ورود به آزمایشگاه' : 'ایجاد حساب شخصی'}</button>
         </form>
+        <p className="fine-print">برای بررسی موقت کارتابل‌ها، <a href="/local-preview" style={{color:"var(--accent)",fontWeight:700}}>پیش‌نمایش نقش‌های کاربری</a> را باز کنید.</p>
         <p className="fine-print">با ثبت‌نام، حساب شما به‌صورت پیش‌فرض با نقش کاربر شخصی ساخته می‌شود. نقش مدرس و مدیر فقط توسط مدیر سامانه قابل تخصیص است.</p>
       </section>
     </main>
