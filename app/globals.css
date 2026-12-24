@@ -136,3 +136,13 @@
 .lab-history-list article span{color:var(--muted)}
 @media(max-width:850px){.virtual-lab-shell{padding:32px 18px}.lab-parameter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.lab-category-grid,.lab-report-grid{grid-template-columns:1fr}.lab-reading-grid{grid-template-columns:1fr}.lab-reading-card{padding:14px}.lab-reading-card strong{font-size:23px}.lab-catalog-item{align-items:flex-start;flex-direction:column}.lab-section-title{align-items:flex-start;flex-direction:column}.lab-reagent-summary{flex-direction:column}.lab-history-list article{align-items:flex-start;flex-direction:column}}
+
+
+/* Employee order operations */
+.order-ops-main{display:grid;gap:6px;min-width:0;flex:1}
+.order-ops-main small{color:var(--muted);font-size:12px;line-height:1.8;overflow-wrap:anywhere}
+.order-ops-form{display:grid;gap:8px;min-width:230px;max-width:320px;width:100%;padding:14px;border:1px solid var(--line);border-radius:14px;background:#0a1e2b}
+.order-ops-form label{font-size:12px;color:var(--muted)}
+.order-ops-form input,.order-ops-form select{width:100%;min-width:0;padding:10px 11px;border:1px solid #2b4b5c;border-radius:9px;background:#091c29;color:var(--text)}
+.order-ops-form .submit{margin-top:4px}
+@media(max-width:720px){.order-ops-form{max-width:none;min-width:0}}
