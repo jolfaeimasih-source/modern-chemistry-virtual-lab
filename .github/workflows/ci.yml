@@ -26,6 +26,8 @@ jobs:
           package-manager-cache: false
       - name: Install dependencies
         run: npm install
+      - name: Run chemistry unit tests
+        run: npm run test:chemistry
       - name: Build application
         run: npm run build
         env:
