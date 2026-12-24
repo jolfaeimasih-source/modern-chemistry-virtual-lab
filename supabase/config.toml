@@ -13,3 +13,8 @@ major_version = 17
 
 [studio]
 enabled = false
+
+[functions.telegram-webhook]
+# Telegram authenticates webhook calls using its own secret-token header.
+# The Edge Function validates that header itself.
+verify_jwt = false
