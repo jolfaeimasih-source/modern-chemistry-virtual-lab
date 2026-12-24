@@ -1,0 +1,5 @@
+# Immersive virtual laboratory
+
+The authenticated laboratory workspace is available at `/laboratory` for non-global-admin and non-sales-manager roles. It provides an interactive CSS 3D room, selectable educational stations, and a role-aware guide endpoint backed by the local Ollama service.
+
+The guide is a bounded educational assistant. It cannot execute experiments, change records, place orders, or perform external actions. It requires the Next.js server and Ollama to run on the same machine (loopback only). No database migration or production data change is part of this feature.
