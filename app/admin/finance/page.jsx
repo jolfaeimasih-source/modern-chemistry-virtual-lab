@@ -89,6 +89,7 @@ export default async function FinancePage() {
         <h1>مالی، فروش و زنجیره تأمین</h1>
         <p>مرکز مدیریتی ثبت خرید و فروش، تحلیل سود و ردیابی مواد تا آزمایشگاه مصرف‌کننده.</p>
         <Link className="finance-back-link" href="/admin">بازگشت به پنل مدیریت</Link>
+        <Link className="finance-back-link" href="/admin/finance/contracts">مدیریت قراردادهای تأمین و ثبت پیش‌نویس</Link>
       </header>
 
       <div className="finance-notice">
