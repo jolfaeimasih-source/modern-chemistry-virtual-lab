@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireRole } from '../../../../lib/auth/guards';
 import { createClient } from '../../../../lib/supabase/server';
-import { createSupplierContract } from '../actions';
+import { createSupplierContract } from './actions';
 
 const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
 const date = (value) => value ? new Date(value + 'T00:00:00').toLocaleDateString('fa-IR') : '—';
