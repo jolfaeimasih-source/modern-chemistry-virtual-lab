@@ -155,3 +155,43 @@
 .finance-contract-form textarea{resize:vertical}
 .finance-contract-wide{grid-column:1/-1}
 @media(max-width:620px){.finance-contract-form{grid-template-columns:1fr}.finance-contract-wide{grid-column:auto}}
+
+
+/* Local-only role preview hub */
+.role-preview-shell{max-width:1280px;padding-top:44px}
+.role-preview-warning{display:grid;gap:5px;padding:15px 18px;border:1px solid #79633a;background:#302818;color:#ffe0a0;border-radius:14px;font-size:13px;line-height:1.9;margin:18px 0 22px}
+.role-preview-warning strong{font-size:14px}
+.role-preview-layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start}
+.role-preview-sidebar,.role-preview-dashboard{background:linear-gradient(145deg,#132d3e,#0c2130);border:1px solid var(--line);border-radius:18px;padding:18px}
+.role-preview-sidebar{position:sticky;top:18px}
+.role-preview-sidebar-title,.role-preview-dashboard-top,.role-preview-modules-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.role-preview-sidebar-title h2,.role-preview-modules-heading h3{font-size:17px;margin:4px 0 14px}
+.role-preview-sidebar-title span,.role-preview-modules-heading span{font-size:11px;color:var(--muted)}
+.role-preview-option{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;text-align:right;padding:12px;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--text);cursor:pointer;margin:4px 0}
+.role-preview-option:hover,.role-preview-option.active{background:#173747;border-color:#2d766d}
+.role-preview-option.active{box-shadow:inset -3px 0 var(--accent)}
+.role-preview-option-name{font-size:13px;font-weight:700}
+.role-preview-option-id{font-size:10px;color:var(--muted)}
+.role-preview-dashboard-top{align-items:flex-start}
+.role-preview-dashboard-top h2{font-size:25px;margin:8px 0}
+.role-preview-dashboard-top p{color:var(--muted);font-size:13px;line-height:1.9;margin:0;max-width:620px}
+.role-preview-kicker{font-size:11px;color:var(--accent);font-weight:800}
+.role-preview-badge{font-size:10px;color:#9debd8;border:1px solid #286d62;background:#10332f;border-radius:30px;padding:6px 10px;white-space:nowrap}
+.role-preview-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0}
+.role-preview-stats article{background:#0a1e2b;border:1px solid var(--line);border-radius:13px;padding:15px}
+.role-preview-stats span,.role-preview-stats strong{display:block}
+.role-preview-stats span{font-size:11px;color:var(--muted)}
+.role-preview-stats strong{font-size:17px;margin-top:8px;color:var(--accent-2)}
+.role-preview-modules-heading{margin:8px 0 12px}
+.role-preview-modules-heading h3{margin:0}
+.role-preview-module-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.role-preview-module{display:flex;align-items:center;gap:12px;padding:15px;border:1px solid var(--line);border-radius:13px;background:#0a1e2b;min-width:0}
+.role-preview-module-number{display:grid;place-items:center;flex:0 0 36px;height:36px;border-radius:10px;background:#153b48;color:var(--accent);font-size:12px;font-weight:800}
+.role-preview-module h4{font-size:13px;margin:0 0 4px}
+.role-preview-module p{font-size:11px;color:var(--muted);margin:0;line-height:1.7}
+.role-preview-module-arrow{margin-right:auto;color:var(--accent);font-size:18px}
+.role-preview-footnote{font-size:11px;line-height:1.9;color:var(--muted);margin:18px 0 0}
+.role-preview-footer{display:flex;justify-content:space-between;gap:12px;margin-top:18px;color:var(--muted);font-size:12px}
+.role-preview-footer a{color:var(--accent)}
+@media(max-width:850px){.role-preview-layout{grid-template-columns:1fr}.role-preview-sidebar{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.role-preview-sidebar-title{grid-column:1/-1}.role-preview-option{margin:0}}
+@media(max-width:560px){.role-preview-shell{padding:30px 16px}.role-preview-dashboard-top{flex-direction:column}.role-preview-stats{grid-template-columns:1fr}.role-preview-module-grid{grid-template-columns:1fr}.role-preview-footer{flex-direction:column}}
