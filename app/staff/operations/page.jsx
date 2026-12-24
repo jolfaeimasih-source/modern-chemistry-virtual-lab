@@ -22,7 +22,7 @@ export default async function StaffOperationsPage() {
   const supabase = await createClient();
   const { data: assignments, error } = await supabase
     .from('product_order_work_assignments')
-    .select('id,status,due_at,assignment_note,created_at,product_orders(id,order_number,status,payment_status,total_amount,currency,order_items(id,title_snapshot,quantity,line_total))')
+    .select('id,status,due_at,assignment_note,created_at,product_orders(id,order_number,status,payment_status,total_amount,currency,order_items(id,title_snapshot,quantity,line_total)),product_order_work_events(id,milestone,note,created_at)')
     .order('created_at', { ascending: false })
     .limit(50);
 
@@ -56,6 +56,7 @@ export default async function StaffOperationsPage() {
                     <small>مهلت: {date(assignment.due_at)}</small>
                     {assignment.assignment_note ? <small>یادداشت مدیر: {assignment.assignment_note}</small> : null}
                     {(order?.order_items || []).map((item) => <small key={item.id}>{item.title_snapshot} × {number(item.quantity)}</small>)}
+                    {(assignment.product_order_work_events || []).slice(0, 4).map((event) => <small key={event.id}>گزارش: {event.milestone} · {date(event.created_at)}{event.note ? ` · ${event.note}` : ''}</small>)}
                   </div>
                   {['assigned','accepted','in_progress'].includes(assignment.status) ? (
                     <form className="order-ops-form" action={recordProductOrderMilestone}>
