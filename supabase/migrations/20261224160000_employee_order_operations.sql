@@ -79,9 +79,10 @@ create policy "Assigned employees can view their orders"
   on public.product_orders
   for select to authenticated
   using (
-    exists (
+    (select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+    or exists (
       select 1 from public.product_order_work_assignments a
-      where a.order_id = id and a.assigned_to = (select auth.uid())
+      where a.order_id = public.product_orders.id and a.assigned_to = (select auth.uid())
     )
   );
 
@@ -89,10 +90,11 @@ create policy "Assigned employees can view order items"
   on public.order_items
   for select to authenticated
   using (
-    exists (
+    (select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+    or exists (
       select 1
       from public.product_order_work_assignments a
-      where a.order_id = order_id and a.assigned_to = (select auth.uid())
+      where a.order_id = public.order_items.order_id and a.assigned_to = (select auth.uid())
     )
   );
 
@@ -100,10 +102,11 @@ create policy "Assigned employees can view order status history"
   on public.product_order_events
   for select to authenticated
   using (
-    exists (
+    (select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+    or exists (
       select 1
       from public.product_order_work_assignments a
-      where a.order_id = order_id and a.assigned_to = (select auth.uid())
+      where a.order_id = public.product_order_events.order_id and a.assigned_to = (select auth.uid())
     )
   );
 
@@ -189,7 +192,7 @@ create or replace function public.assign_product_order(
 )
 returns uuid
 language sql
-security invoker
+security definer
 set search_path = ''
 as $function$
   select private.assign_product_order(
@@ -323,7 +326,7 @@ create or replace function public.record_product_order_work_event(
 )
 returns uuid
 language sql
-security invoker
+security definer
 set search_path = ''
 as $function$
   select private.record_product_order_work_event(
