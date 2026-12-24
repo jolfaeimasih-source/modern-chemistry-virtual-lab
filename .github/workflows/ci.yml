@@ -65,8 +65,14 @@ jobs:
           }
           $start = Get-Content local-ai/scripts/start-engine.ps1 -Raw
           $download = Get-Content local-ai/scripts/download-model.ps1 -Raw
+          $health = Get-Content local-ai/scripts/test-connection.ps1 -Raw
+          $environment = Get-Content .env.example -Raw
           if ($start -notmatch '\$env:OLLAMA_MODELS\s*=\s*\$models') { throw 'Ollama server is not configured to use local-ai/models.' }
           if ($download -notmatch 'ollama pull \$model') { throw 'The model download command is missing.' }
           if ($download -notmatch 'Get-ChildItem -LiteralPath \$models') { throw 'The downloader does not verify model files in local-ai/models.' }
+          if ($environment -notmatch 'LOCAL_AI_MODEL=qwen3.5-4b-local:latest') { throw 'The documented model does not match the installed local Qwen tag.' }
+          if ($start -notmatch 'qwen3.5-4b-local:latest' -or $download -notmatch 'qwen3.5-4b-local:latest' -or $health -notmatch 'qwen3.5-4b-local:latest') { throw 'A local AI script has a mismatched model default.' }
+          if ($health -notmatch 'num_gpu\s*=\s*0') { throw 'The health check is missing its CPU-only test mode.' }
+          if ($download -notmatch 'PullIfMissing') { throw 'Model download must require explicit opt-in when the model is missing.' }
           git check-ignore -q local-ai/models/ci-probe.gguf
           if ($LASTEXITCODE -ne 0) { throw 'Model weights are not ignored by Git.' }
