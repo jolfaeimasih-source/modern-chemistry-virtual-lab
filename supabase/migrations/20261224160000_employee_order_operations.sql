@@ -134,7 +134,15 @@ begin
   if target_employee_user_id is null or not exists (
     select 1 from auth.users u
     where u.id = target_employee_user_id
-      and u.raw_app_meta_data ->> 'role' = 'staff'
+      and (
+        u.raw_app_meta_data ->> 'role' = 'staff'
+        or exists (
+          select 1 from public.organization_members m
+          where m.user_id = u.id
+            and m.member_role = 'staff'
+            and m.membership_status = 'active'
+        )
+      )
   ) then
     raise exception using errcode = '22023', message = 'An active staff-role account was not found';
   end if;
