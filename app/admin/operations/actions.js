@@ -17,7 +17,7 @@ export async function assignProductOrder(formData) {
     return;
   }
 
-  const dueAt = dueValue ? new Date(dueValue).toISOString() : null;
+  const dueAt = dueValue ? new Date(`${dueValue}T23:59:59.999Z`).toISOString() : null;
   const { error } = await supabase.rpc('assign_product_order', {
     target_order_id: orderId,
     target_employee_user_id: employeeId,
