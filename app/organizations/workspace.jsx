@@ -196,7 +196,7 @@ export default function OrganizationsWorkspace() {
         <h1>سازمان‌های من</h1>
         <p>فضای مستقل مدارس، دانشگاه‌ها، آزمایشگاه‌ها، شرکت‌ها و مجموعه‌های صنعتی.</p>
         <Link className="tab active" href="/organizations/preview">مشاهده پیش‌نمایش فرم‌های همکاری و عضویت</Link>
-      </header>
+      <p><a href="/workspaces">فهرست فضاهای کاری</a></p></header>
 
       <section className="welcome-card">
         <h2>ایجاد حساب سازمانی</h2>
