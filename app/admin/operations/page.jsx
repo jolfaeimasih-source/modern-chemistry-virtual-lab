@@ -56,8 +56,8 @@ export default async function AdminOperationsPage() {
                       <input type="hidden" name="order_id" value={order.id} />
                       <label>شناسه کاربر کارمند</label>
                       <input name="employee_user_id" required placeholder="UUID حساب کارمند" />
-                      <label>مهلت انجام</label>
-                      <input name="due_at" type="datetime-local" />
+                      <label>تاریخ سررسید</label>
+                      <input name="due_at" type="date" />
                       <label>یادداشت ارجاع</label>
                       <input name="assignment_note" placeholder="مثلاً تماس با مشتری و آماده‌سازی کالا" />
                       <button className="submit" type="submit">ارجاع / تغییر مسئول</button>
