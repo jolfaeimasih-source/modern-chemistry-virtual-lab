@@ -132,9 +132,11 @@ begin
   end if;
 
   if target_employee_user_id is null or not exists (
-    select 1 from auth.users u where u.id = target_employee_user_id
+    select 1 from auth.users u
+    where u.id = target_employee_user_id
+      and u.raw_app_meta_data ->> 'role' = 'staff'
   ) then
-    raise exception using errcode = '22023', message = 'Employee account was not found';
+    raise exception using errcode = '22023', message = 'An active staff-role account was not found';
   end if;
 
   select * into order_row
