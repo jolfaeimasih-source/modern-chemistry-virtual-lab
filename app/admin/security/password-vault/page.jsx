@@ -13,7 +13,8 @@ export default async function TestPasswordVaultPage() {
 
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const keyConfigured = Boolean(process.env.TEST_CREDENTIALS_ENCRYPTION_KEY);
+  const encodedVaultKey = process.env.TEST_CREDENTIALS_ENCRYPTION_KEY || '';
+  const keyConfigured = /^[A-Za-z0-9+/]{43}=$/.test(encodedVaultKey) && Buffer.from(encodedVaultKey, 'base64').length === 32;
   if (!serviceKey || !projectUrl) {
     return <main className="workspace finance-shell"><section className="finance-notice">تنظیمات اتصال امن سرور کامل نیست.</section></main>;
   }
@@ -21,12 +22,17 @@ export default async function TestPasswordVaultPage() {
   const admin = createSupabaseClient(projectUrl, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
-  const { data, error } = await admin
-    .from('test_account_credentials_vault')
-    .select('id,email,display_name,role,updated_at')
-    .order('updated_at', { ascending: false });
+  const [{ data, error }, { data: auditEvents, error: auditError }] = await Promise.all([
+    admin.from('test_account_credentials_vault')
+      .select('id,email,display_name,role,updated_at')
+      .order('updated_at', { ascending: false }),
+    admin.from('test_account_credential_access_log')
+      .select('id,email_snapshot,action,actor_id,created_at')
+      .order('created_at', { ascending: false })
+      .limit(30),
+  ]);
 
-  if (error) throw new Error('دریافت فهرست خزانه انجام نشد. دسترسی service_role و migration را بررسی کنید.');
+  if (error || auditError) throw new Error('دریافت اطلاعات خزانه یا گزارش امنیتی انجام نشد. دسترسی service_role و migration را بررسی کنید.');
 
   return (
     <main className="workspace finance-shell">
@@ -39,7 +45,7 @@ export default async function TestPasswordVaultPage() {
       <section className="finance-notice">
         دسترسی این صفحه علاوه بر نقش مدیر کل، به ایمیل حساب اصلی مدیر کل محدود شده است. رمزهای کاربران واقعی در این خزانه ذخیره نمی‌شوند.
       </section>
-      <PasswordVaultClient entries={data || []} keyConfigured={keyConfigured} />
+      <PasswordVaultClient entries={data || []} auditEvents={auditEvents || []} keyConfigured={keyConfigured} />
     </main>
   );
 }
