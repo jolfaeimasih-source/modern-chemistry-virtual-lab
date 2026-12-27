@@ -16,12 +16,12 @@ export default function TestAccountsProvisioner() {
     <section className="finance-panel">
       <div className="finance-panel-heading"><div><span className="eyebrow">TEST ENVIRONMENT</span><h2>ساخت حساب‌های آزمایشی همه نقش‌ها</h2></div></div>
       <p className="finance-empty">
-        ۱۲ حساب مستقل ایجاد می‌شود؛ نقش‌های سازمانی به سازمان آزمایشی متصل می‌شوند.
-        حساب مدیر کل اصلی شما تغییر نمی‌کند.
+        این عملیات برای هر ۱۲ حساب آزمایشی رمز تازه تولید می‌کند و رمزهای قبلی آن‌ها را جایگزین می‌کند. حساب مدیر کل اصلی شما تغییر نمی‌کند. رمزها فقط همین‌بار در صفحه نمایش داده می‌شوند؛ پیش از اجرا تأیید کنید.
       </p>
       <form action={action}>
+        <label className="finance-empty"><input type="checkbox" name="confirmPasswordReset" value="yes" required /> بازنشانی رمز عبور هر ۱۲ حساب آزمایشی را تأیید می‌کنم.</label>
         <button className="submit" type="submit" disabled={pending}>
-          {pending ? 'در حال ساخت حساب‌ها…' : 'ایجاد ۱۲ حساب آزمایشی'}
+          {pending ? 'در حال ساخت حساب‌ها…' : 'ساخت / بازنشانی رمزهای ۱۲ حساب آزمایشی'}
         </button>
       </form>
       {state?.error && <p className="notice error" role="alert">{state.error}</p>}
@@ -42,7 +42,7 @@ export default function TestAccountsProvisioner() {
               ))}
             </div>
           </>}
-          {!!state.skipped?.length && <p>حساب‌های موجود (رمز جدید تولید نشده): {state.skipped.join('، ')}</p>}
+          
           {!!state.failures?.length && <div role="alert"><strong>موارد ناموفق:</strong><ul>{state.failures.map((item) => <li key={item.email}>{item.email}: {item.reason}</li>)}</ul></div>}
         </div>
       )}
