@@ -15,6 +15,29 @@ export default function LoginForm() {
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
 
+  async function handleForgotPassword() {
+    if (!email.trim()) {
+      setIsError(true);
+      setMessage('ابتدا ایمیل حساب خود را وارد کنید.');
+      return;
+    }
+    setBusy(true);
+    setMessage('');
+    setIsError(false);
+    try {
+      const supabase = createClient();
+      const redirectTo = new URL('/auth/callback?next=/auth/reset-password', window.location.origin).toString();
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+      if (error) throw error;
+      setMessage('اگر این ایمیل در سامانه ثبت شده باشد، لینک بازیابی رمز برای آن ارسال می‌شود. صندوق ورودی و پوشه هرزنامه را بررسی کنید.');
+    } catch (error) {
+      setIsError(true);
+      setMessage(error?.message || 'ارسال لینک بازیابی انجام نشد. دوباره تلاش کنید.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     setBusy(true); setMessage(''); setIsError(false);
@@ -72,6 +95,7 @@ export default function LoginForm() {
           <div className="field"><label htmlFor="password">رمز عبور</label><input id="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e=>setPassword(e.target.value)} required minLength={8} placeholder="حداقل ۸ کاراکتر" dir="ltr"/></div>
           <button className="submit" type="submit" disabled={busy}>{busy ? 'لطفاً صبر کنید…' : mode === 'login' ? 'ورود به آزمایشگاه' : 'ایجاد حساب شخصی'}</button>
         </form>
+        {mode === 'login' && <button type="button" className="auth-text-button" onClick={handleForgotPassword} disabled={busy}>فراموشی رمز عبور؟ ارسال لینک بازیابی به ایمیل</button>}
         <p className="fine-print">با ثبت‌نام، حساب شما به‌صورت پیش‌فرض با نقش کاربر شخصی ساخته می‌شود. نقش مدرس و مدیر فقط توسط مدیر سامانه قابل تخصیص است.</p>
       </section>
     </main>
