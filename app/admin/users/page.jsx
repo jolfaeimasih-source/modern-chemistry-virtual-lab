@@ -33,6 +33,17 @@ export default async function AdminUsersPage() {
   if (usersError) throw new Error('دریافت فهرست کاربران انجام نشد. migration مدیریت کاربران باید اجرا شده باشد.');
   if (organizationsError) throw new Error('دریافت فهرست سازمان‌ها انجام نشد.');
 
+  const testOrganizationName = 'سازمان آزمایشی نقش‌های سامانه';
+  const defaultOrganizationId =
+    organizations?.find((organization) => organization.display_name === testOrganizationName)?.id ||
+    organizations?.[0]?.id ||
+    '';
+  const orderedOrganizations = [...(organizations || [])].sort((a, b) => {
+    if (a.display_name === testOrganizationName) return -1;
+    if (b.display_name === testOrganizationName) return 1;
+    return a.display_name.localeCompare(b.display_name, 'fa');
+  });
+
   return (
     <main className="workspace finance-shell">
       <header className="workspace-header">
@@ -73,14 +84,17 @@ export default async function AdminUsersPage() {
                       ))}
                     </select>
                     <label>سازمان (برای نقش‌های سازمانی الزامی)</label>
-                    <select name="organizationId" defaultValue="" disabled={isCurrentUser}>
-                      <option value="">بدون سازمان / نقش سراسری</option>
-                      {(organizations || []).map((organization) => (
+                    <select name="organizationId" defaultValue={defaultOrganizationId} disabled={isCurrentUser}>
+                      <option value="">بدون سازمان / فقط نقش سراسری</option>
+                      {orderedOrganizations.map((organization) => (
                         <option value={organization.id} key={organization.id}>
                           {organization.display_name} · {organization.status}
                         </option>
                       ))}
                     </select>
+                    {!defaultOrganizationId && (
+                      <small className="muted">هنوز سازمانی ثبت نشده است؛ ابتدا سازمان آزمایشی را ایجاد کنید.</small>
+                    )}
                     <button className="submit" type="submit" disabled={isCurrentUser}>
                       {isCurrentUser ? 'حساب مدیر کل محافظت شده است' : 'ثبت نقش'}
                     </button>
