@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { requireRole } from '../../../lib/auth/guards';
 import { createClient } from '../../../lib/supabase/server';
 import { assignUserRole } from './actions';
+import { createManagedUser, deleteManagedUser } from './manual-user-actions';
 import TestAccountsProvisioner from './test-accounts-provisioner';
 
 export const dynamic = 'force-dynamic';
@@ -49,13 +50,40 @@ export default async function AdminUsersPage() {
       <header className="workspace-header">
         <span className="eyebrow">MODERN CHEMISTRY · TEMPORARY ADMIN TOOL</span>
         <h1>مدیریت کاربران و تخصیص نقش</h1>
-        <p>ابزار موقت برای بازبینی کارتابل‌ها و تعیین نقش کاربران آزمایشی.</p>
+        <p>مدیریت دستی حساب‌ها، رمز ورود و سطح دسترسی کاربران سامانه.</p>
         <Link className="finance-back-link" href="/admin">بازگشت به پنل مدیر کل</Link>
       </header>
 
       <section className="finance-notice">
-        این ابزار موقت است. نقش‌های سازمانی باید همراه با انتخاب سازمان ثبت شوند. نقش حساب مدیر کل فعلی از این صفحه قابل تغییر نیست.
-        پس از تغییر نقش، کاربر باید یک‌بار خارج شود و دوباره وارد شود تا مجوز جدید در نشست او اعمال شود.
+        ساخت حساب، تعیین رمز اولیه، تغییر نقش و حذف حساب از این صفحه انجام می‌شود. حساب مدیر کل اصلی قابل حذف یا تغییر نقش نیست. رمزهایی که اینجا وارد می‌کنید برای ورود کاربر استفاده می‌شوند و در خزانه قابل‌بازیابی ذخیره نمی‌شوند.
+      </section>
+
+
+      <section className="finance-panel">
+        <div className="finance-panel-heading">
+          <div><span className="eyebrow">CREATE USER</span><h2>افزودن دستی کاربر جدید</h2></div>
+        </div>
+        <p className="finance-empty">ایمیل، نام، رمز اولیه و نقش را خودتان وارد کنید. حساب پس از ساخت فعال است و کاربر می‌تواند با همین ایمیل و رمز وارد شود. برای نقش‌های سازمانی انتخاب سازمان الزامی است.</p>
+        <form className="admin-actions" action={createManagedUser}>
+          <label htmlFor="manual-user-name">نام و نام خانوادگی</label>
+          <input id="manual-user-name" name="fullName" type="text" minLength="2" maxLength="120" required />
+          <label htmlFor="manual-user-email">ایمیل کاربر</label>
+          <input id="manual-user-email" name="email" type="email" autoComplete="off" required dir="ltr" />
+          <label htmlFor="manual-user-password">رمز عبور اولیه (حداقل ۱۲ نویسه)</label>
+          <input id="manual-user-password" name="password" type="password" minLength="12" maxLength="128" autoComplete="new-password" required />
+          <label htmlFor="manual-user-role">نقش کاربر</label>
+          <select id="manual-user-role" name="role" defaultValue="student" required>
+            {Object.entries(roleLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+          </select>
+          <label htmlFor="manual-user-organization">سازمان (برای نقش‌های سازمانی الزامی)</label>
+          <select id="manual-user-organization" name="organizationId" defaultValue={defaultOrganizationId}>
+            <option value="">بدون سازمان / نقش سراسری</option>
+            {orderedOrganizations.map((organization) => (
+              <option value={organization.id} key={organization.id}>{organization.display_name} · {organization.status}</option>
+            ))}
+          </select>
+          <button className="submit" type="submit">ایجاد حساب کاربری</button>
+        </form>
       </section>
 
       <section className="finance-panel">
@@ -99,6 +127,14 @@ export default async function AdminUsersPage() {
                       {isCurrentUser ? 'حساب مدیر کل محافظت شده است' : 'ثبت نقش'}
                     </button>
                   </form>
+                  <form className="admin-actions" action={deleteManagedUser}>
+                    <input type="hidden" name="userId" value={user.user_id} />
+                    <label>برای حذف، ایمیل همین حساب را وارد کنید</label>
+                    <input name="confirmEmail" type="email" required autoComplete="off" placeholder={user.email || 'ایمیل حساب'} disabled={isCurrentUser || user.email?.toLowerCase() === 'jolfa@gmail.com'} dir="ltr" />
+                    <button className="submit" type="submit" disabled={isCurrentUser || user.email?.toLowerCase() === 'jolfa@gmail.com'}>
+                      {isCurrentUser || user.email?.toLowerCase() === 'jolfa@gmail.com' ? 'حساب مدیر کل محافظت شده است' : 'حذف دائمی کاربر'}
+                    </button>
+                  </form>
                 </article>
               );
             })}
@@ -107,7 +143,7 @@ export default async function AdminUsersPage() {
       </section>
       <section className="finance-panel">
         <h2>محدوده نقش‌ها</h2>
-        <p className="finance-empty">نقش‌های سراسری: مدیر کل، مدیر فروش و فروش. سایر نقش‌ها به یک سازمان مشخص متصل می‌شوند. ساخت حساب جدید و تأیید ایمیل در این نسخه انجام نمی‌شود.</p>
+        <p className="finance-empty">نقش‌های سراسری: مدیر کل، مدیر فروش و فروش. سایر نقش‌ها به یک سازمان مشخص متصل می‌شوند. حذف کاربر دائمی است و برای جلوگیری از اشتباه، باید ایمیل حساب را در کادر تأیید وارد کنید.</p>
       </section>
       <TestAccountsProvisioner />
     </main>
