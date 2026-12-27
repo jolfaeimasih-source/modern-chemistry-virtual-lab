@@ -1,5 +1,6 @@
 import { requireRole } from '../../../lib/auth/guards';
 import { createClient } from '../../../lib/supabase/server';
+import { collectArianCatalog } from './actions';
 
 const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
 const statusLabel = {
@@ -37,7 +38,7 @@ export default async function CatalogSyncPage({ searchParams }) {
             <span className={source.enabled ? 'intelligence-state is-enabled' : 'intelligence-state'}>{source.enabled ? 'فعال' : 'غیرفعال'}</span>
           </article>
         ))}
-        <form action="/admin/catalog-sync/collect" method="post" className="intelligence-task-form">
+        <form action={collectArianCatalog} className="intelligence-task-form">
           <label>تعداد صفحات برای بررسی (حداکثر ۲۰)
             <select name="max_pages" defaultValue="8">
               <option value="5">۵ صفحه</option><option value="8">۸ صفحه</option><option value="12">۱۲ صفحه</option><option value="20">۲۰ صفحه</option>
