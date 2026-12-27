@@ -1,5 +1,6 @@
 'use server';
 
+import { createCipheriv, randomBytes } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { requireRole } from '../../../lib/auth/guards';
@@ -7,6 +8,7 @@ import { requireRole } from '../../../lib/auth/guards';
 const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const ROOT_ADMIN_EMAIL = 'jolfa@gmail.com';
+const TEST_EMAIL = /^[a-z0-9._-]+\\.test@modernshimiespadan\\.ir$/;
 const allowedRoles = new Set([
   'admin', 'sales_manager', 'sales',
   'owner', 'org_admin', 'lab_manager', 'researcher', 'teacher',
@@ -17,6 +19,24 @@ const organizationRoles = new Set([
   'student', 'staff', 'billing_manager', 'viewer',
 ]);
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function encryptTestPassword(password) {
+  const encoded = process.env.TEST_CREDENTIALS_ENCRYPTION_KEY;
+  if (!encoded || !/^[A-Za-z0-9+/]{43}=$/.test(encoded)) {
+    throw new Error('کلید رمزنگاری خزانه روی سرور تنظیم نشده است.');
+  }
+  const key = Buffer.from(encoded, 'base64');
+  if (key.length !== 32) throw new Error('کلید رمزنگاری خزانه معتبر نیست.');
+  const nonce = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', key, nonce);
+  const ciphertext = Buffer.concat([cipher.update(password, 'utf8'), cipher.final()]);
+  return {
+    password_ciphertext: ciphertext.toString('base64'),
+    password_nonce: nonce.toString('base64'),
+    password_auth_tag: cipher.getAuthTag().toString('base64'),
+    encryption_version: 1,
+  };
+}
 
 async function getAuthorizedAdmin() {
   const claims = await requireRole(['admin']);
@@ -37,8 +57,8 @@ export async function createManagedUser(formData) {
   const role = String(formData.get('role') || '');
   const organizationId = String(formData.get('organizationId') || '') || null;
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email === ROOT_ADMIN_EMAIL) {
-    throw new Error('ایمیل واردشده معتبر نیست یا برای این عملیات مجاز نیست.');
+  if (!TEST_EMAIL.test(email) || email === ROOT_ADMIN_EMAIL) {
+    throw new Error('در این مسیر فقط حساب‌های آزمایشی با الگوی ‎.test@modernshimiespadan.ir‎ قابل ساخت هستند.');
   }
   if (fullName.length < 2 || fullName.length > 120) throw new Error('نام کاربر باید بین ۲ تا ۱۲۰ نویسه باشد.');
   if (password.length < 12 || password.length > 128) throw new Error('رمز عبور باید حداقل ۱۲ و حداکثر ۱۲۸ نویسه باشد.');
@@ -63,22 +83,54 @@ export async function createManagedUser(formData) {
     throw new Error(createError.code === 'email_exists' ? 'این ایمیل از قبل حساب کاربری دارد.' : 'ساخت حساب انجام نشد؛ اطلاعات را بررسی کنید.');
   }
 
-  if (organizationRoles.has(role)) {
-    const { error: membershipError } = await admin.from('organization_members').upsert({
-      organization_id: organizationId,
-      user_id: created.user.id,
-      member_role: role,
-      membership_status: 'active',
-    }, { onConflict: 'organization_id,user_id' });
-
-    if (membershipError) {
-      await admin.auth.admin.deleteUser(created.user.id);
-      console.error('Manual user membership setup failed:', membershipError);
-      throw new Error('عضویت سازمانی ثبت نشد؛ حساب ایجادشده نیز برای جلوگیری از دسترسی ناقص حذف شد.');
+  let membershipCreated = false;
+  let vaultCredentialId = null;
+  try {
+    if (organizationRoles.has(role)) {
+      const { error: membershipError } = await admin.from('organization_members').upsert({
+        organization_id: organizationId,
+        user_id: created.user.id,
+        member_role: role,
+        membership_status: 'active',
+      }, { onConflict: 'organization_id,user_id' });
+      if (membershipError) throw new Error('ثبت عضویت سازمانی ناموفق بود.');
+      membershipCreated = true;
     }
+
+    const encrypted = encryptTestPassword(password);
+    const { data: vaultRow, error: vaultError } = await admin.from('test_account_credentials_vault').insert({
+      email,
+      display_name: fullName,
+      role,
+      ...encrypted,
+      created_by: created.user.id,
+      updated_by: created.user.id,
+      updated_at: new Date().toISOString(),
+    }).select('id').single();
+    if (vaultError || !vaultRow) throw new Error('ذخیره رمزنگاری‌شده در خزانه ناموفق بود.');
+    vaultCredentialId = vaultRow.id;
+
+    const { error: auditError } = await admin.from('test_account_credential_access_log').insert({
+      credential_id: vaultCredentialId,
+      email_snapshot: email,
+      action: 'credential_saved',
+      actor_id: (await requireRole(['admin'])).sub,
+    });
+    if (auditError) throw new Error('ثبت رویداد امنیتی خزانه ناموفق بود.');
+  } catch (error) {
+    if (vaultCredentialId) {
+      await admin.from('test_account_credentials_vault').delete().eq('id', vaultCredentialId);
+    }
+    if (membershipCreated) {
+      await admin.from('organization_members').delete().eq('user_id', created.user.id);
+    }
+    await admin.auth.admin.deleteUser(created.user.id);
+    console.error('Manual test user setup rolled back:', error);
+    throw new Error(error.message || 'ساخت حساب آزمایشی و ذخیره امن رمز کامل نشد؛ حساب ایجادشده حذف شد.');
   }
 
   revalidatePath('/admin/users');
+  revalidatePath('/admin/security/password-vault');
   revalidatePath('/admin');
 }
 
