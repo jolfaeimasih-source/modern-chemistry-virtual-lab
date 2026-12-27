@@ -4,14 +4,14 @@ import { redirect } from 'next/navigation';
 import { requireRole } from '../../../lib/auth/guards';
 import { createClient } from '../../../lib/supabase/server';
 
-export async function collectArianCatalog(formData) {
+export async function syncMiksinStoreCatalog(formData) {
   await requireRole(['admin']);
-  const raw = Number(formData.get('max_pages') ?? 8);
-  const maxPages = [5, 8, 12, 20].includes(raw) ? raw : 8;
+  const raw = Number(formData.get('max_pages') ?? 5);
+  const maxPages = [1, 2, 5, 10, 20].includes(raw) ? raw : 5;
   const supabase = await createClient();
-  const { data, error } = await supabase.functions.invoke('store-catalog-intelligence', {
-    body: { action: 'collect', source_key: 'arian_tajhiz', max_pages: maxPages },
+  const { data, error } = await supabase.functions.invoke('miksin-store-catalog-sync', {
+    body: { max_pages: maxPages },
   });
-  if (error || !data?.ok) redirect('/admin/catalog-sync?error=collect');
+  if (error || !data?.ok) redirect('/admin/catalog-sync?error=sync');
   redirect('/admin/catalog-sync?run_id=' + encodeURIComponent(data.run_id ?? ''));
 }
