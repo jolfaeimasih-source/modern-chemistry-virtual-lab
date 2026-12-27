@@ -10,7 +10,7 @@ const roleLabels = {
   staff: 'کارمند', billing_manager: 'مدیر مالی', viewer: 'مشاهده‌گر',
 };
 
-export default function PasswordVaultClient({ entries, keyConfigured }) {
+export default function PasswordVaultClient({ entries, auditEvents, keyConfigured }) {
   const [state, formAction, pending] = useActionState(saveTestCredentialAction, null);
   const [search, setSearch] = useState('');
   const [revealed, setRevealed] = useState({});
@@ -26,9 +26,14 @@ export default function PasswordVaultClient({ entries, keyConfigured }) {
 
   async function reveal(id) {
     setBusy((current) => ({ ...current, [id]: true }));
-    const result = await revealTestCredentialPassword(id);
-    setRevealed((current) => ({ ...current, [id]: result.password ? result.password : result.error }));
-    setBusy((current) => ({ ...current, [id]: false }));
+    try {
+      const result = await revealTestCredentialPassword(id);
+      setRevealed((current) => ({ ...current, [id]: result }));
+    } catch {
+      setRevealed((current) => ({ ...current, [id]: { error: 'درخواست نمایش رمز ناموفق بود.' } }));
+    } finally {
+      setBusy((current) => ({ ...current, [id]: false }));
+    }
   }
 
   async function copy(value) {
@@ -78,21 +83,31 @@ export default function PasswordVaultClient({ entries, keyConfigured }) {
                 <small className="muted">آخرین به‌روزرسانی: {new Date(entry.updated_at).toLocaleString('fa-IR')}</small>
                 <div className="admin-actions">
                   <button type="button" className="submit" disabled={!keyConfigured || busy[entry.id]} onClick={() => reveal(entry.id)}>
-                    {busy[entry.id] ? 'در حال بررسی…' : revealed[entry.id] ? 'نمایش مجدد رمز' : 'نمایش رمز با ثبت در گزارش امنیتی'}
+                    {busy[entry.id] ? 'در حال بررسی…' : revealed[entry.id]?.password ? 'نمایش مجدد رمز' : 'نمایش رمز با ثبت در گزارش امنیتی'}
                   </button>
-                  {revealed[entry.id] && (
+                  {revealed[entry.id]?.error && <p role="alert" className="notice error">{revealed[entry.id].error}</p>}
+                  {revealed[entry.id]?.password && (
                     <div className="finance-notice">
-                      {revealed[entry.id].length > 100 && revealed[entry.id].startsWith('') ? (
-                        <p role="alert">{revealed[entry.id]}</p>
-                      ) : (
-                        <>
-                          <p dir="ltr"><code>{revealed[entry.id]}</code></p>
-                          <button type="button" className="finance-back-link" onClick={() => copy(revealed[entry.id])}>کپی گذرواژه</button>
-                        </>
-                      )}
+                      <p dir="ltr"><code>{revealed[entry.id].password}</code></p>
+                      <button type="button" className="finance-back-link" onClick={() => copy(revealed[entry.id].password)}>کپی گذرواژه</button>
                     </div>
                   )}
                 </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="finance-panel">
+        <div className="finance-panel-heading"><div><span className="eyebrow">SECURITY AUDIT</span><h2>گزارش دسترسی به خزانه</h2></div></div>
+        {!auditEvents.length ? <p className="finance-empty">هنوز رویدادی ثبت نشده است.</p> : (
+          <div className="admin-organization-list">
+            {auditEvents.map((event) => (
+              <article className="feature admin-organization" key={event.id}>
+                <strong>{event.action === 'password_revealed' ? 'نمایش گذرواژه' : 'ثبت یا به‌روزرسانی گذرواژه'}</strong>
+                <p dir="ltr">{event.email_snapshot}</p>
+                <small className="muted">{new Date(event.created_at).toLocaleString('fa-IR')} · شناسه مدیر: {event.actor_id}</small>
               </article>
             ))}
           </div>
