@@ -65,7 +65,7 @@ create index use_case_requirements_use_case_idx on public.use_case_product_requi
 create table public.use_case_experiment_links (
   id uuid primary key default gen_random_uuid(),
   use_case_id uuid not null references public.scientific_use_cases(id) on delete cascade,
-  experiment_id uuid not null references public.virtual_experiments(id) on delete cascade,
+  experiment_id uuid not null references public.experiment_protocols(id) on delete cascade,
   link_kind text not null default 'related' check (link_kind in ('simulation','training','measurement','related')),
   result_label text not null default 'educational_model' check (result_label in ('educational_model','measured_data','validated_method')),
   notes text, created_at timestamptz not null default now(), unique(use_case_id, experiment_id, link_kind)
