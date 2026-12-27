@@ -222,3 +222,14 @@
 .admin-menu-item-description{color:var(--muted);font-size:12px;line-height:1.9}
 .admin-menu-open{margin-top:auto;color:var(--accent-2);font-size:12px;font-weight:700}
 @media(max-width:650px){.admin-menu-grid{grid-template-columns:1fr}.admin-menu-group{padding:16px}}
+
+
+/* Global authenticated account controls */
+.global-account-bar{position:relative;z-index:50;display:flex;align-items:center;justify-content:flex-end;gap:12px;width:min(1280px,calc(100% - 36px));margin:12px auto 0;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:#0b1f2deF}
+.global-account-bar form{margin:0}
+.global-account-home,.global-signout-button{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 14px;border-radius:9px;font-size:12px;font-weight:700;text-decoration:none}
+.global-account-home{border:1px solid #2b4b5c;color:var(--accent-2)}
+.global-signout-button{border:1px solid #8a4c4c;background:#3a2027;color:#ffd9d9;cursor:pointer;font-family:inherit}
+.global-signout-button:hover{background:#512a32;border-color:#d17a7a}
+.global-signout-button:focus-visible,.global-account-home:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:480px){.global-account-bar{width:calc(100% - 24px);justify-content:space-between;margin-top:8px;padding:8px}.global-account-home,.global-signout-button{padding:7px 10px;font-size:11px}}
