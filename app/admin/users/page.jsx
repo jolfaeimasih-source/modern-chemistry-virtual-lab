@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { requireRole } from '../../../lib/auth/guards';
 import { createClient } from '../../../lib/supabase/server';
 import { assignUserRole } from './actions';
+import TestAccountsProvisioner from './test-accounts-provisioner';
 
 export const dynamic = 'force-dynamic';
 
@@ -94,6 +95,7 @@ export default async function AdminUsersPage() {
         <h2>محدوده نقش‌ها</h2>
         <p className="finance-empty">نقش‌های سراسری: مدیر کل، مدیر فروش و فروش. سایر نقش‌ها به یک سازمان مشخص متصل می‌شوند. ساخت حساب جدید و تأیید ایمیل در این نسخه انجام نمی‌شود.</p>
       </section>
+      <TestAccountsProvisioner />
     </main>
   );
 }
