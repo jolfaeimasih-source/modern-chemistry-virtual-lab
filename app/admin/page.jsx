@@ -1,11 +1,74 @@
+import Link from 'next/link';
 import { requireRole } from '../../lib/auth/guards';
+
+const menuGroups = [
+  {
+    title: 'مدیریت و نظارت',
+    description: 'کنترل کاربران، نقش‌ها و ساختار سازمانی پلتفرم.',
+    items: [
+      { title: 'مدیریت کاربران و نقش‌ها', description: 'مشاهده کاربران و تخصیص نقش‌های سراسری و سازمانی؛ ابزار موقت مدیریت.', href: '/admin/users', tag: 'موقت' },
+      { title: 'مدیریت و تأیید سازمان‌ها', description: 'بررسی درخواست‌ها و مدیریت وضعیت سازمان‌ها.', href: '/admin/organizations' },
+      { title: 'فضای سازمان‌ها', description: 'مشاهده فضاهای سازمانی و دسترسی‌های مرتبط.', href: '/organizations' },
+    ],
+  },
+  {
+    title: 'هوش مصنوعی و دانش علمی',
+    description: 'ابزارهای هوشمند و محتوای مرجع علمی سامانه.',
+    items: [
+      { title: 'مرکز کنترل هوش مرکزی', description: 'مدیریت و پایش قابلیت‌ها و عامل‌های هوشمند.', href: '/admin/intelligence' },
+      { title: 'دانش علمی محصولات', description: 'مدیریت دانش علمی، منابع مرجع و مسیرهای کاربرد محصولات.', href: '/admin/product-knowledge' },
+    ],
+  },
+  {
+    title: 'کاتالوگ و اتصال فروشگاه',
+    description: 'دریافت و همگام‌سازی اطلاعات کاتالوگ فروشگاه؛ اتصال فعلی فقط خواندنی است.',
+    items: [
+      { title: 'همگام‌سازی کاتالوگ', description: 'اجرای همگام‌سازی و مشاهده سوابق دریافت کاتالوگ.', href: '/admin/catalog-sync' },
+    ],
+  },
+  {
+    title: 'مالی، تدارکات و عملیات',
+    description: 'مدیریت چرخه مالی، تأمین کالا و گردش سفارش‌ها.',
+    items: [
+      { title: 'مالی و زنجیره تأمین', description: 'تأمین‌کنندگان، پیش‌فاکتورها، قراردادها، خرید، انبار، فروش و اسناد مالی.', href: '/admin/finance' },
+      { title: 'سفارش‌ها و ارجاع کارکنان', description: 'کارتابل عملیات و پیگیری سفارش‌ها و ارجاعات.', href: '/admin/operations' },
+    ],
+  },
+];
 
 export default async function AdminPage() {
   const claims = await requireRole(['admin']);
   return (
-    <main className="workspace">
-      <header className="workspace-header"><span className="eyebrow">CONTROL CENTER</span><h1>پنل مدیریت</h1><p>خوش آمدید، {claims.email}</p><p><a href="/workspaces">فهرست فضاهای کاری</a></p></header>
-      <section className="welcome-card"><span className="role-pill">ADMIN</span><h2>مدیریت مدرن شیمی</h2><p>مدیریت کاربران، سازمان‌ها، آزمایش‌ها و هوش مرکزی از این بخش انجام می‌شود.</p><p><a className="submit" href="/admin/users">مدیریت کاربران و تخصیص نقش (موقت)</a></p><p><a className="submit" href="/admin/intelligence">ورود به مرکز کنترل هوش مرکزی</a></p><p><a className="submit" href="/admin/product-knowledge">دانش علمی محصولات و مسیرهای کاربرد</a></p><p><a className="submit" href="/admin/catalog-sync">موتور جمع‌آوری و به‌روزرسانی کاتالوگ</a></p><p><a className="submit" href="/admin/organizations">مدیریت و تأیید سازمان‌ها</a></p><p><a className="submit" href="/admin/finance">مالی، فروش و زنجیره تأمین</a></p><p><a className="submit" href="/admin/operations">کارتابل سفارش‌ها و ارجاع کارکنان</a></p><p><a className="submit" href="/organizations">مشاهده سازمان‌ها</a></p></section>
+    <main className="workspace admin-home">
+      <header className="workspace-header">
+        <span className="eyebrow">CONTROL CENTER</span>
+        <h1>پنل مدیریت کل</h1>
+        <p>خوش آمدید، {claims.email}</p>
+        <p>از منوی زیر برای ورود مستقیم به هر قابلیت فعال سامانه استفاده کنید.</p>
+        <p><Link href="/workspaces" className="admin-workspaces-link">فهرست فضاهای کاری</Link></p>
+      </header>
+      <div className="admin-menu-groups">
+        {menuGroups.map((group) => (
+          <section className="admin-menu-group" key={group.title}>
+            <div className="admin-menu-heading">
+              <h2>{group.title}</h2>
+              <p>{group.description}</p>
+            </div>
+            <div className="admin-menu-grid">
+              {group.items.map((item) => (
+                <Link className="admin-menu-item" href={item.href} key={item.href}>
+                  <span className="admin-menu-item-top">
+                    <strong>{item.title}</strong>
+                    {item.tag ? <small>{item.tag}</small> : <span aria-hidden="true">←</span>}
+                  </span>
+                  <span className="admin-menu-item-description">{item.description}</span>
+                  <span className="admin-menu-open">ورود به بخش</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
     </main>
   );
 }
