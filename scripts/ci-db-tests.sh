@@ -3,8 +3,8 @@ set -euo pipefail
 
 # Replay the tracked migration set in lexical/version order, including the employee operations migration.
 mapfile -t migrations < <(find supabase/migrations -maxdepth 1 -type f -name '*.sql' | sort)
-if [[ "${#migrations[@]}" -ne 57 ]]; then
-  echo "Expected 57 tracked migrations for this CI fixture; found ${#migrations[@]}." >&2
+if [[ "${#migrations[@]}" -ne 59 ]]; then
+  echo "Expected 59 tracked migrations for this CI fixture; found ${#migrations[@]}." >&2
   exit 1
 fi
 
