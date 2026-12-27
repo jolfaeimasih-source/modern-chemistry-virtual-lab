@@ -1,8 +1,8 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { requireRole } from '../../../../lib/auth/guards';
-import { createClient } from '../../../../lib/supabase/server';
+import { requireRole } from '../../../lib/auth/guards';
+import { createClient } from '../../../lib/supabase/server';
 
 export async function collectArianCatalog(formData) {
   await requireRole(['admin']);
