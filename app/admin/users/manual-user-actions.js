@@ -83,6 +83,7 @@ export async function createManagedUser(formData) {
     throw new Error(createError.code === 'email_exists' ? 'این ایمیل از قبل حساب کاربری دارد.' : 'ساخت حساب انجام نشد؛ اطلاعات را بررسی کنید.');
   }
 
+  const actorId = (await requireRole(['admin'])).sub;
   let membershipCreated = false;
   let vaultCredentialId = null;
   try {
@@ -103,8 +104,8 @@ export async function createManagedUser(formData) {
       display_name: fullName,
       role,
       ...encrypted,
-      created_by: created.user.id,
-      updated_by: created.user.id,
+      created_by: actorId,
+      updated_by: actorId,
       updated_at: new Date().toISOString(),
     }).select('id').single();
     if (vaultError || !vaultRow) throw new Error('ذخیره رمزنگاری‌شده در خزانه ناموفق بود.');
@@ -114,7 +115,7 @@ export async function createManagedUser(formData) {
       credential_id: vaultCredentialId,
       email_snapshot: email,
       action: 'credential_saved',
-      actor_id: (await requireRole(['admin'])).sub,
+      actor_id: actorId,
     });
     if (auditError) throw new Error('ثبت رویداد امنیتی خزانه ناموفق بود.');
   } catch (error) {
