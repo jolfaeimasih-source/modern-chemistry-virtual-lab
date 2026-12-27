@@ -189,3 +189,13 @@
 .immersive-lab-footer{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);margin-top:18px;padding-top:13px;color:#8faab5;font-size:10px}
 @media(max-width:1000px){.immersive-lab-layout{grid-template-columns:1fr}.lab-guide-panel{min-height:470px}.lab-guide-messages{max-height:320px}}
 @media(max-width:620px){.immersive-lab-shell{padding:14px 12px 24px}.immersive-user-email{display:none}.immersive-lab-heading{align-items:flex-start;flex-direction:column}.lab-scene{height:430px}.lab-object b{font-size:9px}.lab-object-shelf{left:2%;width:23%}.lab-object-hood{right:2%;width:22%}.lab-object-bench{left:24%;width:49%;bottom:16%}.lab-object-instruments{left:38%}.lab-object-class{right:27%}.lab-station-detail{align-items:flex-start;flex-wrap:wrap}.lab-station-copy{min-width:calc(100% - 55px)}.lab-primary-button{margin-right:43px}.immersive-lab-footer{flex-direction:column}}
+
+/* Temporary global-admin user management */
+.admin-user-row{align-items:flex-start}
+.admin-user-identity{min-width:0;flex:1}
+.admin-user-identity p{overflow-wrap:anywhere}
+.admin-user-identity small{font-size:10px;overflow-wrap:anywhere}
+.admin-actions select{width:100%;padding:11px 12px;border:1px solid #2b4b5c;border-radius:10px;background:#091c29;color:var(--text);min-width:0}
+.admin-actions select:focus{outline:2px solid #38d6bd55;border-color:var(--accent)}
+.admin-actions button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:700px){.admin-user-row{flex-direction:column}.admin-user-row .admin-actions{width:100%;max-width:none;min-width:0}}
