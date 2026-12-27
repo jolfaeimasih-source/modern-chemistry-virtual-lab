@@ -199,3 +199,8 @@
 .admin-actions select:focus{outline:2px solid #38d6bd55;border-color:var(--accent)}
 .admin-actions button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:700px){.admin-user-row{flex-direction:column}.admin-user-row .admin-actions{width:100%;max-width:none;min-width:0}}
+
+/* Password recovery */
+.auth-text-button{display:block;width:100%;margin-top:14px;padding:8px;border:0;background:transparent;color:var(--accent-2);font-size:12px;cursor:pointer}
+.auth-text-button:disabled{opacity:.55;cursor:wait}
+.auth-back-link{display:block;text-align:center;margin-top:18px;color:var(--accent-2);font-size:13px}
