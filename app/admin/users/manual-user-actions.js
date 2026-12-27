@@ -37,7 +37,7 @@ export async function createManagedUser(formData) {
   const role = String(formData.get('role') || '');
   const organizationId = String(formData.get('organizationId') || '') || null;
 
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email === ROOT_ADMIN_EMAIL) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email === ROOT_ADMIN_EMAIL) {
     throw new Error('ایمیل واردشده معتبر نیست یا برای این عملیات مجاز نیست.');
   }
   if (fullName.length < 2 || fullName.length > 120) throw new Error('نام کاربر باید بین ۲ تا ۱۲۰ نویسه باشد.');
