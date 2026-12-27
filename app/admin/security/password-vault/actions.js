@@ -35,11 +35,7 @@ function encryptPassword(password) {
 
 function decryptPassword(row) {
   if (row.encryption_version !== 1) throw new Error('نسخه رمزنگاری این رکورد پشتیبانی نمی‌شود.');
-  const decipher = createDecipheriv(
-    'aes-256-gcm',
-    getEncryptionKey(),
-    Buffer.from(row.password_nonce, 'base64'),
-  );
+  const decipher = createDecipheriv('aes-256-gcm', getEncryptionKey(), Buffer.from(row.password_nonce, 'base64'));
   decipher.setAuthTag(Buffer.from(row.password_auth_tag, 'base64'));
   return Buffer.concat([
     decipher.update(Buffer.from(row.password_ciphertext, 'base64')),
@@ -59,9 +55,7 @@ function getServiceClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw new Error('تنظیمات امن اتصال سرور به Supabase کامل نیست.');
-  return createSupabaseClient(url, key, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
+  return createSupabaseClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
 }
 
 export async function saveTestCredentialAction(_previousState, formData) {
@@ -79,21 +73,14 @@ export async function saveTestCredentialAction(_previousState, formData) {
 
     const encrypted = encryptPassword(password);
     const admin = getServiceClient();
-    const { data, error } = await admin
-      .from('test_account_credentials_vault')
-      .upsert({
-        email, display_name: displayName, role, ...encrypted,
-        updated_by: claims.sub,
-      }, { onConflict: 'email' })
-      .select('id,email')
-      .single();
+    const { data, error } = await admin.from('test_account_credentials_vault').upsert({
+      email, display_name: displayName, role, ...encrypted,
+      created_by: claims.sub, updated_by: claims.sub, updated_at: new Date().toISOString(),
+    }, { onConflict: 'email' }).select('id,email').single();
     if (error) throw new Error('ذخیره رمزنگاری‌شده انجام نشد.');
 
     const { error: auditError } = await admin.from('test_account_credential_access_log').insert({
-      credential_id: data.id,
-      email_snapshot: email,
-      action: 'credential_saved',
-      actor_id: claims.sub,
+      credential_id: data.id, email_snapshot: email, action: 'credential_saved', actor_id: claims.sub,
     });
     if (auditError) throw new Error('رکورد ذخیره شد، اما ثبت رویداد امنیتی ناموفق بود. لطفاً گزارش را بررسی کنید.');
 
@@ -107,20 +94,13 @@ export async function saveTestCredentialAction(_previousState, formData) {
 export async function revealTestCredentialPassword(credentialId) {
   const claims = await requireVaultAdmin();
   const admin = getServiceClient();
-  const { data: row, error } = await admin
-    .from('test_account_credentials_vault')
+  const { data: row, error } = await admin.from('test_account_credentials_vault')
     .select('id,email,password_ciphertext,password_nonce,password_auth_tag,encryption_version')
-    .eq('id', credentialId)
-    .single();
-  if (error || !row || !TEST_EMAIL.test(row.email)) {
-    return { error: 'رکورد آزمایشی موردنظر پیدا نشد.' };
-  }
+    .eq('id', credentialId).single();
+  if (error || !row || !TEST_EMAIL.test(row.email)) return { error: 'رکورد آزمایشی موردنظر پیدا نشد.' };
 
   const { error: auditError } = await admin.from('test_account_credential_access_log').insert({
-    credential_id: row.id,
-    email_snapshot: row.email,
-    action: 'password_revealed',
-    actor_id: claims.sub,
+    credential_id: row.id, email_snapshot: row.email, action: 'password_revealed', actor_id: claims.sub,
   });
   if (auditError) return { error: 'به دلیل ثبت‌نشدن رویداد امنیتی، نمایش رمز متوقف شد.' };
 
