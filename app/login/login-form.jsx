@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '../../lib/supabase/client';
+import { signInWithFullName } from './actions';
 
 export default function LoginForm() {
   const router = useRouter();
@@ -55,8 +56,16 @@ export default function LoginForm() {
         if (data.session) router.replace('/dashboard');
         else setMessage('حساب شما ایجاد شد. برای فعال‌سازی، لینک ارسال‌شده به ایمیلتان را باز کنید.');
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-        if (error) throw error;
+        if (email.includes('@')) {
+          const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+          if (error) throw error;
+        } else {
+          const formData = new FormData();
+          formData.set('fullName', email.trim());
+          formData.set('password', password);
+          const result = await signInWithFullName(formData);
+          if (result?.error) throw new Error(result.error);
+        }
         const next = searchParams.get('next');
         router.replace(next && next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard');
         router.refresh();
@@ -91,11 +100,11 @@ export default function LoginForm() {
         {searchParams.get('error') && <div className="notice error">تأیید ایمیل انجام نشد. لطفاً دوباره تلاش کنید.</div>}
         <form onSubmit={handleSubmit}>
           {mode === 'signup' && <div className="field"><label htmlFor="fullName">نام و نام خانوادگی</label><input id="fullName" autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)} required minLength={2} placeholder="نام شما"/></div>}
-          <div className="field"><label htmlFor="email">ایمیل</label><input id="email" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} required placeholder="name@example.com" dir="ltr"/></div>
+          <div className="field"><label htmlFor="email">{mode === 'login' ? 'ایمیل یا نام و نام خانوادگی' : 'ایمیل'}</label><input id="email" type={mode === 'login' ? 'text' : 'email'} autoComplete={mode === 'login' ? 'username' : 'email'} value={email} onChange={e=>setEmail(e.target.value)} required placeholder={mode === 'login' ? 'نام کامل یا ایمیل' : 'name@example.com'} dir={mode === 'login' ? 'auto' : 'ltr'}/></div>
           <div className="field"><label htmlFor="password">رمز عبور</label><input id="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e=>setPassword(e.target.value)} required minLength={8} placeholder="حداقل ۸ کاراکتر" dir="ltr"/></div>
           <button className="submit" type="submit" disabled={busy}>{busy ? 'لطفاً صبر کنید…' : mode === 'login' ? 'ورود به آزمایشگاه' : 'ایجاد حساب شخصی'}</button>
         </form>
-        {mode === 'login' && <button type="button" className="auth-text-button" onClick={handleForgotPassword} disabled={busy}>فراموشی رمز عبور؟ ارسال لینک بازیابی به ایمیل</button>}
+        {mode === 'login' && email.includes('@') && <button type="button" className="auth-text-button" onClick={handleForgotPassword} disabled={busy}>فراموشی رمز عبور؟ ارسال لینک بازیابی به ایمیل</button>}
         <p className="fine-print">با ثبت‌نام، حساب شما به‌صورت پیش‌فرض با نقش کاربر شخصی ساخته می‌شود. نقش مدرس و مدیر فقط توسط مدیر سامانه قابل تخصیص است.</p>
       </section>
     </main>
