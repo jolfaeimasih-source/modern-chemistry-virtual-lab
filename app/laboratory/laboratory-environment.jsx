@@ -112,11 +112,17 @@ export default function LaboratoryEnvironment({ userEmail, role, initialSessionI
       // browser instead of incorrectly asking the Vercel server to call itself.
       let answer = payload.answer || '';
       try {
+        const tagsResponse = await fetch('http://127.0.0.1:11434/api/tags', { cache: 'no-store' });
+        if (!tagsResponse.ok) throw new Error('Ollama در دسترس نیست.');
+        const tagsPayload = await tagsResponse.json();
+        const availableModels = Array.isArray(tagsPayload?.models) ? tagsPayload.models : [];
+        const selectedModel = availableModels.find((item) => item.name === 'qwen3.5-4b-local') || availableModels[0];
+        if (!selectedModel?.name) throw new Error('هیچ مدل زبانی در Ollama نصب نشده است.');
         const localResponse = await fetch('http://127.0.0.1:11434/api/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            model: 'qwen3.5-4b-local',
+            model: selectedModel.name,
             stream: false,
             messages: [
               { role: 'system', content: 'تو دستیار راهنمای آزمایشگاه مجازی مدرن شیمی هستی. درباره طراحی آموزشی آزمایش سختی آب، اصول سنجش، انتخاب تجهیزات، تفسیر داده و محدودیت‌های روش توضیح بده. ابتدا ابهام‌ها را با سؤال کوتاه روشن کن. فقط شبیه‌سازی آموزشی ایمن ارائه بده؛ دستور اجرای خطرناک، ترکیب مواد ناشناخته یا دور زدن PPE نده. فعالیت عملی نیازمند SDS، دستورالعمل مصوب و نظارت مسئول آزمایشگاه است. پاسخ فارسی و دقیق باشد.' },
