@@ -39,8 +39,8 @@ export default async function LaboratoryManagementPage() {
   const equipment = equipmentResult.data ?? [];
   const materials = materialsResult.data ?? [];
   const reservations = reservationsResult.data ?? [];
-  const activeReservations = reservations.filter((item) => ['requested', 'approved', 'confirmed'].includes(item.status));
-  const needsAttention = equipment.filter((item) => ['maintenance', 'out_of_service', 'needs_repair'].includes(item.condition_status));
+  const activeReservations = reservations.filter((item) => ['requested', 'approved'].includes(item.status));
+  const needsAttention = equipment.filter((item) => ['maintenance'].includes(item.condition_status));
   const expiredMaterials = materials.filter((item) => item.expires_on && item.expires_on < new Date().toISOString().slice(0, 10));
 
   return (
