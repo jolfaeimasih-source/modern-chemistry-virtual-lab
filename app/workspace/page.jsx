@@ -89,6 +89,7 @@ export default async function RoleWorkspacePage() {
         <h1>کارتابل {config.name}</h1>
         <p>{config.intro}</p>
         <p>حساب: <strong>{claims.email || 'کاربر سامانه'}</strong> · نقش فعال: <strong>{config.name}</strong></p>
+        <p className="finance-back-link"><Link href="/profile">تکمیل و ویرایش پروفایل کاربری ←</Link></p>
       </header>
 
       <nav className="workspace-toolbar" aria-label="انتخاب بخش‌های کارتابل">
