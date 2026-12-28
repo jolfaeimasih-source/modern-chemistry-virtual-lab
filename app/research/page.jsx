@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requireUser } from '../../lib/auth/guards';
 import { createClient } from '../../lib/supabase/server';
+import { createResearchProject } from './actions';
 
 const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
 const date = (value) => value ? new Date(value).toLocaleDateString('fa-IR') : '—';
@@ -40,6 +41,16 @@ export default async function ResearchWorkspacePage() {
         <div className="finance-back-link"><Link href="/workspace">بازگشت به کارتابل نقش</Link></div>
         <div className="finance-back-link"><Link href="/chemical-bank">بانک علمی مواد</Link></div>
       </header>
+
+      <section className="finance-panel">
+        <div className="finance-panel-heading"><div><span className="eyebrow">NEW RESEARCH PROJECT</span><h2>ایجاد پروژه پژوهشی</h2></div></div>
+        <form action={createResearchProject} className="finance-contract-form">
+          <label>عنوان پروژه<input name="title" required minLength="2" maxLength="180" /></label>
+          <label>فضای پروژه<select name="organizationId" defaultValue=""><option value="">شخصی و خصوصی</option>{(organizations ?? []).map((item) => <option key={item.id} value={item.id}>{item.display_name} — سازمانی</option>)}</select></label>
+          <label className="finance-contract-wide">شرح پروژه<textarea name="description" rows="3" maxLength="5000" /></label>
+          <div className="finance-contract-wide"><button className="submit" type="submit">ایجاد پروژه</button></div>
+        </form>
+      </section>
 
       <section className="finance-metrics" aria-label="شاخص‌های پژوهش">
         <article className="finance-metric"><span>پروژه‌های قابل دسترسی</span><strong>{number(projects.length)}</strong><small>پروژه‌های شخصی و مشارکتی</small></article>
