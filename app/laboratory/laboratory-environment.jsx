@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Lab3DScene from './lab-first-person-scene';
 import { startVirtualLabSession, finishVirtualLabSession } from './actions';
 
@@ -22,6 +22,7 @@ export default function LaboratoryEnvironment({ userEmail, role, initialSessionI
   const [messages, setMessages] = useState([{ role: 'assistant', content: 'سلام! من راهنمای هوشمند آزمایشگاه مدرن شیمی هستم. بگویید در چه حوزه‌ای هستید و چه آزمایشی می‌خواهید انجام دهید تا محیط مناسب پیشنهاد شود.' }]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [localAiStatus, setLocalAiStatus] = useState('checking');
   const active = useMemo(() => stations.find((station) => station.id === selected) ?? stations[0], [selected]);
   const roleLinks = {
     admin: '/dashboard', sales_manager: '/dashboard', sales: '/sales',
@@ -38,6 +39,22 @@ export default function LaboratoryEnvironment({ userEmail, role, initialSessionI
     selected === 'shelf' ? 'ورود به بانک مواد' :
     selected === 'hood' ? 'مرور اطلاعات ایمنی' : 'ورود به فضای آزمایش';
 
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('http://127.0.0.1:11434/api/tags', { cache: 'no-store' })
+      .then((response) => {
+        if (!response.ok) throw new Error('Ollama پاسخ معتبر نداد.');
+        return response.json();
+      })
+      .then((data) => {
+        if (cancelled) return;
+        const models = Array.isArray(data?.models) ? data.models : [];
+        setLocalAiStatus(models.length ? 'ready' : 'no-model');
+      })
+      .catch(() => { if (!cancelled) setLocalAiStatus('unavailable'); });
+    return () => { cancelled = true; };
+  }, []);
 
   async function beginSession() {
     if (sessionBusy || sessionId) return;
@@ -85,12 +102,44 @@ export default function LaboratoryEnvironment({ userEmail, role, initialSessionI
         body: JSON.stringify({ question: text, station: active.title, role }),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || 'پاسخی از موتور هوش مرکزی دریافت نشد.');
+      if (!response.ok) throw new Error(payload.error || 'پاسخی از راهنمای آزمایشگاه دریافت نشد.');
       if (payload.environment?.stationKey) {
         setSelected(payload.environment.stationKey);
         setActiveEnvironment(payload.environment);
       }
-      setMessages([...next, { role: 'assistant', content: payload.answer }]);
+
+      // Ollama runs on the visitor's own computer, so call loopback from the
+      // browser instead of incorrectly asking the Vercel server to call itself.
+      let answer = payload.answer || '';
+      try {
+        const localResponse = await fetch('http://127.0.0.1:11434/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: 'qwen3.5-4b-local',
+            stream: false,
+            messages: [
+              { role: 'system', content: 'تو دستیار راهنمای آزمایشگاه مجازی مدرن شیمی هستی. درباره طراحی آموزشی آزمایش سختی آب، اصول سنجش، انتخاب تجهیزات، تفسیر داده و محدودیت‌های روش توضیح بده. ابتدا ابهام‌ها را با سؤال کوتاه روشن کن. فقط شبیه‌سازی آموزشی ایمن ارائه بده؛ دستور اجرای خطرناک، ترکیب مواد ناشناخته یا دور زدن PPE نده. فعالیت عملی نیازمند SDS، دستورالعمل مصوب و نظارت مسئول آزمایشگاه است. پاسخ فارسی و دقیق باشد.' },
+              { role: 'user', content: text },
+            ],
+            options: { temperature: 0.25, num_predict: 600 },
+            keep_alive: '5m',
+          }),
+          cache: 'no-store',
+        });
+        if (!localResponse.ok) throw new Error('پاسخ موتور محلی معتبر نبود.');
+        const localPayload = await localResponse.json();
+        const localAnswer = localPayload?.message?.content;
+        if (typeof localAnswer !== 'string' || !localAnswer.trim()) throw new Error('مدل محلی پاسخ خالی برگرداند.');
+        answer = localAnswer.trim();
+        setLocalAiStatus('ready');
+      } catch {
+        setLocalAiStatus('unavailable');
+        answer = answer
+          ? answer + '\\n\\nپاسخ بالا از کاتالوگ داخلی محیط آزمایشگاه تهیه شد. برای تکمیل پاسخ با هوش مصنوعی محلی، Ollama باید روی همین دستگاه نصب و اجرا باشد و دسترسی مرورگر به دامنه آزمایشگاه در OLLAMA_ORIGINS مجاز شود.'
+          : 'موتور هوش محلی در دسترس نیست. Ollama باید روی همین دستگاه اجرا شود و دسترسی مرورگر به دامنه آزمایشگاه در OLLAMA_ORIGINS مجاز باشد.';
+      }
+      setMessages([...next, { role: 'assistant', content: answer }]);
     } catch (err) {
       setError(err.message || 'ارتباط با راهنمای محلی برقرار نشد.');
     } finally {
@@ -140,12 +189,12 @@ export default function LaboratoryEnvironment({ userEmail, role, initialSessionI
         <details className="lab-guide-panel lab-guide-dropdown">
           <summary className="lab-guide-summary"><span className="lab-guide-avatar">✧</span><span><strong>راهنمای هوشمند مرکزی</strong><small>برای انتخاب آزمایش و آماده‌سازی محیط کلیک کنید</small></span><span className="lab-guide-summary-arrow">⌄</span></summary>
           <div className="lab-guide-content">
-            <div className="lab-guide-heading"><div><strong>گفتگو با دستیار علمی</strong><small><span className="lab-live-dot" /> سرویس محلی در صورت فعال بودن Ollama</small></div></div>
+            <div className="lab-guide-heading"><div><strong>گفتگو با دستیار علمی</strong><small><span className={localAiStatus === 'ready' ? 'lab-live-dot' : 'lab-session-idle-dot'} /> {localAiStatus === 'checking' ? 'در حال بررسی موتور محلی…' : localAiStatus === 'ready' ? 'Ollama روی این دستگاه در دسترس است' : localAiStatus === 'no-model' ? 'Ollama فعال است؛ هنوز مدلی نصب نشده' : 'موتور محلی روی این دستگاه در دسترس نیست'}</small></div></div>
             <div className="lab-guide-context">محیط انتخابی فعلی: <strong>{active.title}</strong></div>
             <div className="lab-guide-messages" aria-live="polite">{messages.map((message, index) => <div key={index} className={`lab-guide-message ${message.role === 'user' ? 'from-user' : 'from-guide'}`}>{message.content}</div>)}{busy && <div className="lab-guide-message from-guide">در حال بررسی پرسش شما…</div>}</div>
             {error && <p className="lab-guide-error">{error}</p>}
             <form className="lab-guide-form" onSubmit={askGuide}><textarea value={question} onChange={(event) => setQuestion(event.target.value)} rows={2} maxLength={2000} placeholder="مثلاً می‌خواهم سختی آب را با روش تیتراسیون تعیین کنم؛ محیط مناسب را آماده کن." /><button type="submit" disabled={busy || !question.trim()}>{busy ? '…' : 'ارسال پرسش'}</button></form>
-            <p className="lab-guide-footnote">پاسخ‌گویی هوشمند از طریق سرویس محلی انجام می‌شود؛ اگر Ollama روی همین دستگاه فعال نباشد، پیام خطای اتصال نمایش داده می‌شود. راهنما جایگزین دستورالعمل ایمنی و نظارت مسئول آزمایشگاه نیست.</p>
+            <p className="lab-guide-footnote">پیشنهاد محیط از کاتالوگ داخلی انجام می‌شود و تکمیل پاسخ هوشمند مستقیماً از مرورگر به Ollama روی همین دستگاه متصل می‌شود. راهنما جایگزین دستورالعمل ایمنی و نظارت مسئول آزمایشگاه نیست.</p>
           </div>
         </details>
       </div>
