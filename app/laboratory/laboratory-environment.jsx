@@ -113,7 +113,20 @@ export default function LaboratoryEnvironment({ userEmail, role, initialSessionI
           <div className="lab-scene lab-scene-webgl">
             <Lab3DScene onSelectStation={setSelected} environment={activeEnvironment} />
             <div className="lab-3d-station-picker" aria-label="انتخاب ایستگاه آزمایشگاه">
-              {stations.map((station) => <button key={station.id} type="button" className={selected === station.id ? 'is-selected' : ''} onClick={() => setSelected(station.id)}>{station.icon} {station.title}</button>)}
+              <details className="lab-tool-dropdown">
+                <summary>انتخاب ایستگاه <span>{active.icon} {active.title}</span></summary>
+                <div className="lab-tool-dropdown-menu">
+                  {stations.map((station) => <button key={station.id} type="button" className={selected === station.id ? 'is-selected' : ''} onClick={() => setSelected(station.id)}>{station.icon} {station.title}</button>)}
+                </div>
+              </details>
+              <details className="lab-tool-dropdown">
+                <summary>تجهیزات پیشنهادی <span>{activeEnvironment?.equipment?.length || 0} مورد</span></summary>
+                <div className="lab-tool-dropdown-menu lab-equipment-menu">
+                  {activeEnvironment?.equipment?.length
+                    ? activeEnvironment.equipment.map((item, index) => <div className="lab-equipment-option" key={item + index}><span>⚙</span>{item}</div>)
+                    : <p>پس از انتخاب آزمایش از راهنمای هوشمند، فهرست تجهیزات متناسب با آن نمایش داده می‌شود. برای تعامل با وسایل، آن‌ها را در محیط سه‌بعدی انتخاب کنید.</p>}
+                </div>
+              </details>
             </div>
           </div>
           <div className="lab-station-detail"><div className="lab-station-icon">{active.icon}</div><div className="lab-station-copy"><span className="eyebrow">{activeEnvironment ? 'محیط پیشنهادی هوشمند' : 'ایستگاه انتخاب‌شده'}</span><h2>{activeEnvironment?.title || active.title}</h2><p>{activeEnvironment ? 'تجهیزات پیشنهادی: ' + activeEnvironment.equipment.join('، ') + ' — ' + activeEnvironment.safety : active.detail}</p></div><a className="lab-primary-button" href={activeHref}>{activeAction} ←</a></div>
@@ -122,16 +135,19 @@ export default function LaboratoryEnvironment({ userEmail, role, initialSessionI
             {sessionId ? <button type="button" onClick={endSession} disabled={sessionBusy}>{sessionBusy ? 'در حال ثبت…' : 'پایان جلسه'}</button> : <button type="button" onClick={beginSession} disabled={sessionBusy}>{sessionBusy ? 'در حال ثبت…' : 'شروع جلسه آزمایش'}</button>}
             {sessionMessage && <p role="status">{sessionMessage}</p>}
           </div>
-          <div className="lab-station-shortcuts">{stations.map((station) => <button key={station.id} className={selected === station.id ? 'is-active' : ''} onClick={() => setSelected(station.id)}><span>{station.icon}</span>{station.title}</button>)}</div>
+
         </section>
-        <aside className="lab-guide-panel">
-          <div className="lab-guide-heading"><div className="lab-guide-avatar">✧</div><div><strong>راهنمای هوشمند مرکزی</strong><small><span className="lab-live-dot" /> متصل به موتور محلی در صورت فعال بودن Ollama</small></div></div>
-          <div className="lab-guide-context">محیط انتخابی فعلی: <strong>{active.title}</strong></div>
-          <div className="lab-guide-messages" aria-live="polite">{messages.map((message, index) => <div key={index} className={`lab-guide-message ${message.role === 'user' ? 'from-user' : 'from-guide'}`}>{message.content}</div>)}{busy && <div className="lab-guide-message from-guide">در حال بررسی پرسش شما…</div>}</div>
-          {error && <p className="lab-guide-error">{error}</p>}
-          <form className="lab-guide-form" onSubmit={askGuide}><textarea value={question} onChange={(event) => setQuestion(event.target.value)} rows={2} maxLength={2000} placeholder="مثلاً می‌خواهم سختی آب را با روش تیتراسیون تعیین کنم؛ محیط مناسب را آماده کن." /><button type="submit" disabled={busy || !question.trim()}>{busy ? '…' : 'ارسال پرسش'}</button></form>
-          <p className="lab-guide-footnote">پاسخ‌گویی هوشمند از طریق سرویس محلی انجام می‌شود؛ اگر Ollama روی همین دستگاه فعال نباشد، پیام خطای اتصال نمایش داده می‌شود. راهنما جایگزین دستورالعمل ایمنی و نظارت مسئول آزمایشگاه نیست.</p>
-        </aside>
+        <details className="lab-guide-panel lab-guide-dropdown">
+          <summary className="lab-guide-summary"><span className="lab-guide-avatar">✧</span><span><strong>راهنمای هوشمند مرکزی</strong><small>برای انتخاب آزمایش و آماده‌سازی محیط کلیک کنید</small></span><span className="lab-guide-summary-arrow">⌄</span></summary>
+          <div className="lab-guide-content">
+            <div className="lab-guide-heading"><div><strong>گفتگو با دستیار علمی</strong><small><span className="lab-live-dot" /> سرویس محلی در صورت فعال بودن Ollama</small></div></div>
+            <div className="lab-guide-context">محیط انتخابی فعلی: <strong>{active.title}</strong></div>
+            <div className="lab-guide-messages" aria-live="polite">{messages.map((message, index) => <div key={index} className={`lab-guide-message ${message.role === 'user' ? 'from-user' : 'from-guide'}`}>{message.content}</div>)}{busy && <div className="lab-guide-message from-guide">در حال بررسی پرسش شما…</div>}</div>
+            {error && <p className="lab-guide-error">{error}</p>}
+            <form className="lab-guide-form" onSubmit={askGuide}><textarea value={question} onChange={(event) => setQuestion(event.target.value)} rows={2} maxLength={2000} placeholder="مثلاً می‌خواهم سختی آب را با روش تیتراسیون تعیین کنم؛ محیط مناسب را آماده کن." /><button type="submit" disabled={busy || !question.trim()}>{busy ? '…' : 'ارسال پرسش'}</button></form>
+            <p className="lab-guide-footnote">پاسخ‌گویی هوشمند از طریق سرویس محلی انجام می‌شود؛ اگر Ollama روی همین دستگاه فعال نباشد، پیام خطای اتصال نمایش داده می‌شود. راهنما جایگزین دستورالعمل ایمنی و نظارت مسئول آزمایشگاه نیست.</p>
+          </div>
+        </details>
       </div>
       <footer className="immersive-lab-footer"><span>فضای آموزشی و شبیه‌سازی</span><span>فعالیت فیزیکی یا جابه‌جایی مواد در این محیط انجام نمی‌شود.</span></footer>
     </main>
