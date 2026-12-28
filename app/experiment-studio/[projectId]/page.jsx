@@ -5,12 +5,10 @@ import { createClient } from '../../../lib/supabase/server';
 import ProjectChat from './project-chat';
 import { startExperimentRun, completeExperimentRun } from '../actions';
 
-const allowedRoles = ['sales','billing_manager','owner','org_admin','lab_manager','researcher','teacher','student','staff','viewer'];
 
 export default async function ExperimentProjectPage({ params }) {
   const { projectId } = await params;
   const claims = await requireUser();
-  if (!allowedRoles.includes(claims.app_metadata?.role)) redirect('/workspace');
   const supabase = await createClient();
   const { data: project } = await supabase.from('research_projects')
     .select('id,title,description,project_type,created_at').eq('id',projectId).maybeSingle();
