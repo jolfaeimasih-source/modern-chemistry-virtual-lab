@@ -4,7 +4,7 @@ import { requireUser } from '../../lib/auth/guards';
 import { createClient } from '../../lib/supabase/server';
 
 const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
-const money = (value, currency) => \`\${number(value)} \${currency || ''}\`.trim();
+const money = (value, currency) => [number(value), currency].filter(Boolean).join(' ');
 const date = (value) => value ? new Date(value).toLocaleDateString('fa-IR') : '—';
 
 async function countRows(supabase, table, organizationIds, configure) {
