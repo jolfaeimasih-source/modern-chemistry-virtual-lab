@@ -8,19 +8,20 @@ const date = (value) => value ? new Date(value).toLocaleString('fa-IR') : 'بد�
 const stageLabels = { new: 'جدید', contacted: 'تماس‌گرفته', qualified: 'واجد شرایط', customer: 'مشتری', inactive: 'غیرفعال' };
 
 export default async function SalesWorkspacePage() {
-  const claims = await requireRole(['sales_manager', 'sales']);
+  const claims = await requireRole(['admin', 'sales_manager', 'sales']);
   const role = claims.app_metadata?.role;
   const supabase = await createClient();
   const [contactsResult, opportunitiesResult, activitiesResult] = await Promise.all([
     supabase.from('crm_contacts').select('id,full_name,company_name,phone,email,contact_type,lifecycle_stage,created_at').order('updated_at', { ascending: false }).limit(50),
     supabase.from('crm_opportunities').select('id,title,stage,estimated_value,currency,probability,expected_close_on,crm_contacts(full_name,company_name)').order('updated_at', { ascending: false }).limit(30),
-    supabase.from('crm_activities').select('id,subject,activity_type,status,due_at,details,crm_contacts(full_name)').order('due_at', { ascending: true }).limit(30),
+    supabase.from('crm_activities').select('id,contact_id,subject,activity_type,status,due_at,interaction_at,details,outcome,offered_items,recurrence_interval_days,crm_contacts(full_name)').order('created_at', { ascending: false }).limit(100),
   ]);
   const contacts = contactsResult.data ?? [];
   const opportunities = opportunitiesResult.data ?? [];
   const activities = activitiesResult.data ?? [];
   const pendingActivities = activities.filter((item) => item.status === 'pending');
-  const roleName = role === 'sales_manager' ? 'مدیر فروش' : 'کارشناس فروش';
+  const overdueActivities = pendingActivities.filter((item) => item.due_at && new Date(item.due_at) < new Date());
+  const roleName = role === 'admin' ? 'مدیر کل' : role === 'sales_manager' ? 'مدیر فروش' : 'کارشناس فروش';
 
   return (
     <main className="workspace finance-shell">
@@ -35,6 +36,7 @@ export default async function SalesWorkspacePage() {
         <article className="finance-metric"><span>مخاطبان قابل دسترسی</span><strong>{number(contacts.length)}</strong><small>سرنخ‌ها و مشتریان</small></article>
         <article className="finance-metric"><span>فرصت‌های فروش</span><strong>{number(opportunities.length)}</strong><small>فرصت‌های ثبت‌شده</small></article>
         <article className="finance-metric"><span>پیگیری‌های باز</span><strong>{number(pendingActivities.length)}</strong><small>تماس، جلسه، ایمیل و اقدام بعدی</small></article>
+        <article className="finance-metric"><span>یادآورهای سررسیدگذشته</span><strong>{number(overdueActivities.length)}</strong><small>نیازمند اقدام فوری</small></article>
         <article className="finance-metric"><span>فرصت‌های موفق</span><strong>{number(opportunities.filter((item) => item.stage === 'won').length)}</strong><small>فروش‌های برنده‌شده</small></article>
       </section>
 
@@ -62,6 +64,16 @@ export default async function SalesWorkspacePage() {
                 <form action={updateCrmContactStage} className="order-ops-form"><input type="hidden" name="contactId" value={contact.id} /><select name="stage" defaultValue={contact.lifecycle_stage}>{Object.entries(stageLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select><button className="tab" type="submit">به‌روزرسانی مرحله</button></form>
               </div>
               <span className="finance-state">{stageLabels[contact.lifecycle_stage] || contact.lifecycle_stage}</span>
+              <details className="workspace-dropdown">
+                <summary>مشاهده سوابق ارتباط با این مشتری ({number(activities.filter((entry) => entry.contact_id === contact.id).length)})</summary>
+                <div className="workspace-dropdown-content">
+                  {activities.filter((entry) => entry.contact_id === contact.id).length ? activities.filter((entry) => entry.contact_id === contact.id).map((entry) => (
+                    <div className="workspace-tool-row" key={entry.id}>
+                      <span className="workspace-tool-copy"><strong>{entry.subject}</strong><small>{date(entry.interaction_at)} · {entry.activity_type} · {entry.status === 'completed' ? 'انجام‌شده' : 'در انتظار'}</small><small>{entry.details || ''}</small><small>{entry.outcome ? 'نتیجه: ' + entry.outcome : ''} {entry.offered_items ? ' | ارائه‌شده: ' + entry.offered_items : ''}</small></span>
+                    </div>
+                  )) : <p className="finance-empty">هنوز سابقه ارتباطی برای این مشتری ثبت نشده است.</p>}
+                </div>
+              </details>
             </article>
           ))}</div>
         )}
@@ -99,13 +111,18 @@ export default async function SalesWorkspacePage() {
           <label>مخاطب<select name="contactId" required defaultValue=""><option value="" disabled>انتخاب مخاطب</option>{contacts.map((item) => <option key={item.id} value={item.id}>{item.full_name}</option>)}</select></label>
           <label>نوع پیگیری<select name="activityType" defaultValue="call"><option value="call">تماس</option><option value="email">ایمیل</option><option value="meeting">جلسه</option><option value="task">اقدام</option><option value="note">یادداشت</option></select></label>
           <label>عنوان<input name="subject" required maxLength="180" /></label>
-          <label>موعد<input name="dueAt" type="datetime-local" /></label>
-          <label className="finance-contract-wide">جزئیات<textarea name="details" rows="2" maxLength="2000" /></label>
+          <label>زمان ارتباط انجام‌شده<input name="interactionAt" type="datetime-local" /></label>
+          <label>وضعیت ثبت<select name="status" defaultValue="completed"><option value="completed">ارتباط انجام شده</option><option value="pending">یادآوری / اقدام آینده</option></select></label>
+          <label>موعد یادآوری بعدی<input name="dueAt" type="datetime-local" /></label>
+          <label>تکرار یادآوری<select name="recurrenceDays" defaultValue="0"><option value="0">بدون تکرار</option><option value="1">هر روز</option><option value="3">هر ۳ روز</option><option value="7">هر هفته</option><option value="14">هر دو هفته</option><option value="30">هر ماه</option><option value="90">هر سه ماه</option></select></label>
+          <label>نتیجه گفتگو / تماس<input name="outcome" maxLength="500" placeholder="نتیجه و توافق مشتری" /></label>
+          <label>موارد ارائه‌شده<input name="offeredItems" maxLength="1000" placeholder="محصول، خدمت، پیشنهاد یا لینک معرفی‌شده" /></label>
+          <label className="finance-contract-wide">شرح کامل مکالمه و جزئیات<textarea name="details" rows="3" maxLength="5000" /></label>
           <div className="finance-contract-wide"><button className="submit" type="submit" disabled={!contacts.length}>ثبت پیگیری</button></div>
         </form>
         <div className="finance-partner-list">{activities.map((item) => (
           <article className="finance-partner-row" key={item.id}>
-            <div><strong>{item.subject}</strong><small>{item.crm_contacts?.full_name || 'مخاطب'} · {item.activity_type} · {date(item.due_at)}</small></div>
+            <div><strong>{item.subject}</strong><small>{item.crm_contacts?.full_name || 'مخاطب'} · {item.activity_type} · زمان ارتباط: {date(item.interaction_at)} · یادآوری: {date(item.due_at)}</small>{item.details ? <p>{item.details}</p> : null}{item.outcome ? <small>نتیجه: {item.outcome}</small> : null}{item.offered_items ? <small>ارائه‌شده: {item.offered_items}</small> : null}{item.recurrence_interval_days ? <small>تکرار: هر {number(item.recurrence_interval_days)} روز</small> : null}</div>
             {item.status === 'pending' ? <form action={completeCrmActivity}><input type="hidden" name="activityId" value={item.id} /><button className="tab" type="submit">انجام شد</button></form> : <span className="finance-state">{item.status}</span>}
           </article>
         ))}</div>

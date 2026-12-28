@@ -1,6 +1,6 @@
 begin;
 
-select plan(9);
+select plan(12);
 
 select ok(
   to_regclass('public.product_order_work_assignments') is not null,
@@ -51,6 +51,24 @@ select ok(
   not has_table_privilege('authenticated','public.product_order_work_events','INSERT')
   and not has_table_privilege('authenticated','public.product_order_work_events','UPDATE'),
   'employees cannot rewrite the append-only work history'
+);
+
+select ok(
+  has_function_privilege('authenticated','public.assign_product_order(uuid,uuid,timestamptz,text)','EXECUTE')
+  and has_function_privilege('authenticated','public.record_product_order_work_event(uuid,text,text,jsonb)','EXECUTE'),
+  'authenticated employees can invoke only the public workflow RPC entry points'
+);
+
+select ok(
+  not has_function_privilege('anon','public.assign_product_order(uuid,uuid,timestamptz,text)','EXECUTE')
+  and not has_function_privilege('anon','public.record_product_order_work_event(uuid,text,text,jsonb)','EXECUTE'),
+  'anonymous users cannot invoke employee workflow RPCs'
+);
+
+select ok(
+  not has_function_privilege('authenticated','private.assign_product_order(uuid,uuid,timestamptz,text)','EXECUTE')
+  and not has_function_privilege('authenticated','private.record_product_order_work_event(uuid,text,text,jsonb)','EXECUTE'),
+  'authenticated users cannot call privileged private helper functions directly'
 );
 
 select * from finish();
