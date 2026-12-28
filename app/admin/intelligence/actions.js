@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireRole } from '../../../lib/auth/guards';
 import { createClient } from '../../../lib/supabase/server';
@@ -124,4 +125,39 @@ export async function processLocalIntelligenceTask(formData) {
     failure_message: null,
   });
   redirect(finishError ? '/admin/intelligence?task_error=finish' : '/admin/intelligence?task_completed=1');
+}
+
+
+export async function reviewIntelligenceApproval(formData) {
+  await requireRole(['admin']);
+  const approvalId = String(formData.get('approval_id') ?? '').trim();
+  const decision = String(formData.get('decision') ?? '').trim();
+  const note = String(formData.get('review_note') ?? '').trim().slice(0, 2000);
+
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(approvalId)
+      || !['approved', 'rejected'].includes(decision)) {
+    redirect('/admin/intelligence?approval_error=invalid');
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('review_ai_approval', {
+    target_approval_id: approvalId,
+    decision,
+    review_note: note || null,
+  });
+
+  if (error) {
+    console.error('AI approval review failed:', error.code || 'unknown');
+    redirect('/admin/intelligence?approval_error=review');
+  }
+
+  const result = Array.isArray(data) ? data[0] : data;
+  if (result?.approval_status === 'expired') {
+    redirect('/admin/intelligence?approval_error=expired');
+  }
+
+  revalidatePath('/admin/intelligence');
+  redirect(decision === 'approved'
+    ? '/admin/intelligence?approval_approved=1'
+    : '/admin/intelligence?approval_rejected=1');
 }
