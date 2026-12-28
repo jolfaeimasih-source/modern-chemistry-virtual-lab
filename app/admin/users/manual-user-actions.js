@@ -7,7 +7,7 @@ import { requireRole } from '../../../lib/auth/guards';
 
 const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const ROOT_ADMIN_EMAIL = 'jolfa@gmail.com';
+const ROOT_ADMIN_EMAIL = 'jolfaeimasih@gmail.com';
 const TEST_EMAIL = /^[a-z0-9._-]+\.test@modernshimiespadan\.ir$/;
 const INTERNAL_MANUAL_EMAIL = /^manual-[a-f0-9]{32}\.test@modernshimiespadan\.ir$/;
 const allowedRoles = new Set([
