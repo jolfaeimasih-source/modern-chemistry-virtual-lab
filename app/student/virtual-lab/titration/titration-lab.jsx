@@ -69,8 +69,16 @@ export default function TitrationLab({ recentRuns }) {
     setError(''); setNotice('');
     const first = calculateStrongAcidBaseTitration({ ...parameters, addedBaseVolumeMl: 0 });
     setBusy(true); busyRef.current = true;
-    const result = await createTitrationRun(parameters, { addedBaseVolumeMl: 0, pH: first.pH, region: first.region });
-    setBusy(false); busyRef.current = false;
+    let result;
+    try {
+      result = await createTitrationRun(parameters, { addedBaseVolumeMl: 0, pH: first.pH, region: first.region });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'ثبت اجرای آزمایش ناموفق بود.');
+      return;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
     if (result.error) { setError(result.error); return; }
     setRun({ id: result.id, status: 'in_progress' });
     setSampleTransferred(false); setSampleMixed(false);
@@ -90,8 +98,17 @@ export default function TitrationLab({ recentRuns }) {
     const point = calculateStrongAcidBaseTitration({ ...parameters, addedBaseVolumeMl: added });
     const next = [...observations, { addedBaseVolumeMl: added, pH: point.pH, region: point.region }];
     busyRef.current = true; setBusy(true);
-    const result = await updateTitrationRun(run.id, next, run.status);
-    busyRef.current = false; setBusy(false);
+    let result;
+    try {
+      result = await updateTitrationRun(run.id, next, run.status);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'ذخیره گام آزمایش ناموفق بود.');
+      setRunning(false);
+      return;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
     if (result.error) { setError(result.error); setRunning(false); return; }
     setObservations(next); setError('');
   }
@@ -150,14 +167,23 @@ export default function TitrationLab({ recentRuns }) {
   });
 
   async function setRunStatus(status) {
-    if (!run || busyRef.current) return;
+    if (!run || busyRef.current) return false;
     setError(''); busyRef.current = true; setBusy(true);
-    const result = await updateTitrationRun(run.id, observations, status);
-    busyRef.current = false; setBusy(false);
-    if (result.error) { setError(result.error); return; }
+    let result;
+    try {
+      result = await updateTitrationRun(run.id, observations, status);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'به‌روزرسانی وضعیت آزمایش ناموفق بود.');
+      return false;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+    if (result.error) { setError(result.error); return false; }
     setRun((current) => ({ ...current, status }));
-    setRunning(status === 'in_progress' && false);
-    if (status === 'completed') { setRunning(false); setNotice('گزارش نهایی آزمایش در سوابق شما ثبت شد.'); }
+    if (status !== 'in_progress') setRunning(false);
+    if (status === 'completed') setNotice('گزارش نهایی آزمایش در سوابق شما ثبت شد.');
+    return true;
   }
 
   return <div className="lab-workbench">
@@ -176,7 +202,7 @@ export default function TitrationLab({ recentRuns }) {
         {run && <><button className="lab-primary-button" onClick={addStep} disabled={busy || run.status === 'completed' || !sampleTransferred || !sampleMixed}>افزودن {fmt(parameters.stepVolumeMl)} mL</button>
           {!running && run.status !== 'completed' && <button className="lab-secondary-button" onClick={() => setRunning(true)} disabled={busy || !sampleTransferred || !sampleMixed}>ادامه خودکار</button>}
           {running && <button className="lab-secondary-button" onClick={() => { setRunning(false); void setRunStatus('paused'); }} disabled={busy}>توقف موقت</button>}
-          {run.status === 'paused' && !running && <button className="lab-secondary-button" onClick={() => { void setRunStatus('in_progress').then(() => setRunning(true)); }} disabled={busy || !sampleTransferred || !sampleMixed}>ازسرگیری</button>}
+          {run.status === 'paused' && !running && <button className="lab-secondary-button" onClick={async () => { const resumed = await setRunStatus('in_progress'); if (resumed) setRunning(true); }} disabled={busy || !sampleTransferred || !sampleMixed}>ازسرگیری</button>}
           {run.status !== 'completed' && <button className="lab-secondary-button" onClick={() => void setRunStatus('completed')} disabled={busy}>پایان و ثبت گزارش</button>}
           <button className="lab-text-button" onClick={() => { setRun(null); setObservations([]); setRunning(false); setSampleTransferred(false); setSampleMixed(false); setNotice('آماده اجرای تازه؛ اجرای قبلی در سوابق باقی می‌ماند.'); setError(''); setSceneInteractionMessage('برای شروع، آزمایش را آغاز کنید؛ سپس نمونه را با پیپت منتقل و با همزن یکنواخت کنید.'); }}>شروع مجدد</button>
         </>}
