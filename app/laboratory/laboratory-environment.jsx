@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import Lab3DScene from './lab-3d-scene';
+import Lab3DScene from './lab-first-person-scene';
 import { startVirtualLabSession, finishVirtualLabSession } from './actions';
 
 const stations = [
@@ -100,13 +100,13 @@ export default function LaboratoryEnvironment({ userEmail, role, initialSessionI
         <div className="immersive-user"><span className="lab-live-dot" /> آزمایشگاه تعاملی <span className="immersive-user-email">{userEmail}</span></div>
       </header>
       <section className="immersive-lab-heading">
-        <div><span className="eyebrow">MODERN SHIMI · VIRTUAL CAMPUS</span><h1>آزمایشگاه مجازی شما</h1><p>یک محیط مشترک برای یادگیری، شبیه‌سازی و دریافت راهنمایی علمی</p></div>
+        <div><span className="eyebrow">MODERN SHIMI · VIRTUAL CAMPUS</span><h1>آزمایشگاه مجازی شما</h1><p>فضای تحقیق و توسعه، تعامل با تجهیزات و اجرای شبیه‌سازی‌های علمی</p></div>
         <span className="lab-model-badge">راهنمای مرکزی · محلی</span>
       </section>
       <div className="immersive-lab-layout">
         <section className="lab-scene-column">
           <div className="lab-scene lab-scene-webgl">
-            <Lab3DScene />
+            <Lab3DScene onSelectStation={setSelected} />
             <div className="lab-3d-station-picker" aria-label="انتخاب ایستگاه آزمایشگاه">
               {stations.map((station) => <button key={station.id} type="button" className={selected === station.id ? 'is-selected' : ''} onClick={() => setSelected(station.id)}>{station.icon} {station.title}</button>)}
             </div>
