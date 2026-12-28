@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const ROOM = { width: 16, depth: 12, halfW: 8, halfD: 6 };
 const STATION_BY_OBJECT = {
@@ -331,6 +332,30 @@ export default function Lab3DScene({ onSelectStation }) {
       scene.add(keyLight);
 
       const interactables = buildLaboratory(scene);
+      // Pinned CC0 fume-hood GLB; procedural geometry remains as a fallback.
+      const hoodLoader = new GLTFLoader();
+      hoodLoader.load(
+        'https://tevy.dev/models/fume-hood/v1/lod0.glb',
+        (gltf) => {
+          if (disposed) return;
+          const hoodModel = gltf.scene;
+          const bounds = new THREE.Box3().setFromObject(hoodModel);
+          const dimensions = bounds.getSize(new THREE.Vector3());
+          if (dimensions.y > 0) hoodModel.scale.setScalar(2.42 / dimensions.y);
+          hoodModel.position.set(-3.55, 0.015, -4.55);
+          hoodModel.name = 'fume-hood';
+          hoodModel.traverse((part) => {
+            if (part.isMesh) { part.castShadow = true; part.receiveShadow = true; }
+          });
+          scene.traverse((part) => {
+            if (['fume-hood', 'hood-interior', 'hood-sash', 'hood-work-surface', 'hood-light'].includes(part.name) && part !== hoodModel) part.visible = false;
+          });
+          scene.add(hoodModel);
+          interactables.push(hoodModel);
+        },
+        undefined,
+        (loadError) => console.warn('CC0 fume hood GLB could not be loaded; using procedural fallback.', loadError)
+      );
       controls = new PointerLockControls(camera, renderer.domElement);
       controls.pointerSpeed = 0.8;
       controls.minPolarAngle = 0.25;
