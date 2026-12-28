@@ -55,28 +55,24 @@ export default async function AdminPage() {
         <p>از منوی زیر برای ورود مستقیم به هر قابلیت فعال سامانه استفاده کنید.</p>
         <p><Link href="/workspaces" className="admin-workspaces-link">فهرست فضاهای کاری</Link></p>
       </header>
-      <div className="admin-menu-groups">
+      <nav className="workspace-toolbar admin-toolbar" aria-label="منوی مدیریت کل">
         {menuGroups.map((group) => (
-          <section className="admin-menu-group" key={group.title}>
-            <div className="admin-menu-heading">
-              <h2>{group.title}</h2>
-              <p>{group.description}</p>
-            </div>
-            <div className="admin-menu-grid">
+          <details className="workspace-dropdown" key={group.title}>
+            <summary><span>▤</span> {group.title} <small>{group.items.length} گزینه</small></summary>
+            <div className="workspace-dropdown-content">
+              <p className="workspace-dropdown-description">{group.description}</p>
               {group.items.map((item) => (
-                <Link className="admin-menu-item" href={item.href} key={item.href}>
-                  <span className="admin-menu-item-top">
-                    <strong>{item.title}</strong>
-                    {item.tag ? <small>{item.tag}</small> : <span aria-hidden="true">←</span>}
-                  </span>
-                  <span className="admin-menu-item-description">{item.description}</span>
-                  <span className="admin-menu-open">ورود به بخش</span>
-                </Link>
+                <div className="workspace-tool-row" key={item.href}>
+                  <span className="workspace-tool-icon" aria-hidden="true">▦</span>
+                  <span className="workspace-tool-copy"><strong>{item.title}</strong><small>{item.description}</small></span>
+                  {item.tag ? <span className="workspace-tool-status">{item.tag}</span> : null}
+                  <Link href={item.href} className="workspace-tool-link">ورود ←</Link>
+                </div>
               ))}
             </div>
-          </section>
+          </details>
         ))}
-      </div>
+      </nav>
     </main>
   );
 }
