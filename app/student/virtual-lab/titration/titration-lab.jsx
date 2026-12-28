@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Lab3DScene from '../../../laboratory/lab-first-person-scene';
 import { calculateStrongAcidBaseTitration } from '../../../../lib/chemistry/strong-acid-base-titration.mjs';
 import { createTitrationRun, updateTitrationRun } from './actions';
 
@@ -43,6 +44,14 @@ export default function TitrationLab({ recentRuns }) {
   const busyRef = useRef(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [sceneInteractionMessage, setSceneInteractionMessage] = useState('برای افزودن تیترکننده، پس از شروع آزمایش با بورت در محیط سه‌بعدی تعامل کنید.');
+  const titrationSceneEnvironment = useMemo(() => ({
+    id: 'strong-acid-base-titration',
+    title: 'ایستگاه تیتراسیون اسید و باز',
+    stationKey: 'bench',
+    equipment: ['بورت آزمایشگاهی', 'ارلن حاوی نمونه', 'ترازوی تحلیلی'],
+    safety: 'این محیط صرفاً شبیه‌سازی آموزشی است؛ هیچ ماده فیزیکی جابه‌جا نمی‌شود.',
+  }), []);
 
   const equivalenceVolumeMl = parameters.acidConcentration * parameters.acidVolumeMl / parameters.baseConcentration;
   const last = observations.at(-1);
@@ -75,6 +84,25 @@ export default function TitrationLab({ recentRuns }) {
     busyRef.current = false; setBusy(false);
     if (result.error) { setError(result.error); setRunning(false); return; }
     setObservations(next); setError('');
+  }
+
+  function handleEquipmentInteract({ label }) {
+    if (!String(label || '').includes('بورت')) return false;
+    if (!run) {
+      setSceneInteractionMessage('ابتدا آزمایش را از بخش تنظیم پارامترها شروع کنید؛ سپس تعامل با بورت یک گام تیترانت اضافه می‌کند.');
+      return true;
+    }
+    if (run.status === 'completed') {
+      setSceneInteractionMessage('این اجرا پایان یافته است. برای استفاده دوباره از بورت، یک اجرای تازه آغاز کنید.');
+      return true;
+    }
+    if (busyRef.current) {
+      setSceneInteractionMessage('در حال ثبت گام قبلی هستیم؛ لحظه‌ای صبر کنید.');
+      return true;
+    }
+    setSceneInteractionMessage(`تعامل با ${label}: افزودن ${fmt(parameters.stepVolumeMl)} میلی‌لیتر NaOH به مدل محاسباتی.`);
+    void addStep();
+    return true;
   }
 
   useEffect(() => {
@@ -117,6 +145,13 @@ export default function TitrationLab({ recentRuns }) {
       </div>
       {notice && <p className="lab-notice" role="status">{notice}</p>}
       {error && <p className="lab-error" role="alert">{error}</p>}
+    </section>
+
+    <section className="lab-panel lab-titration-scene-panel">
+      <div className="lab-section-title"><div><span className="lab-kicker">تعامل سه‌بعدی · ابزار متصل به موتور علمی</span><h2>ایستگاه واقعی‌نمای تیتراسیون</h2></div></div>
+      <p className="lab-model-note">پس از شروع آزمایش، بورت را در محیط سه‌بعدی هدف بگیرید و کلید E یا دکمه تعامل را بزنید. هر تعامل معتبر یک گام حجمی به موتور محاسباتی اضافه می‌کند؛ مقدار pH و نمودار از همان موتور علمی به‌روزرسانی می‌شوند.</p>
+      <Lab3DScene environment={titrationSceneEnvironment} onEquipmentInteract={handleEquipmentInteract} />
+      <p className="lab-chart-caption" role="status">{sceneInteractionMessage}</p>
     </section>
 
     <div className="lab-reading-grid">
