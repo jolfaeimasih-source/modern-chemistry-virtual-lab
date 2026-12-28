@@ -45,7 +45,7 @@ function decryptPassword(row) {
 
 async function requireVaultAdmin() {
   const claims = await requireRole(['admin']);
-  if (String(claims.email || '').toLowerCase() !== 'jolfa@gmail.com') {
+  if (String(claims.email || '').toLowerCase() !== 'jolfaeimasih@gmail.com') {
     throw new Error('دسترسی خزانه فقط برای حساب اصلی مدیر کل مجاز است.');
   }
   return claims;
