@@ -252,3 +252,12 @@
 .lab-scene.lab-scene-webgl{height:auto;min-height:0;overflow:visible}
 .lab-scene.lab-scene-webgl .lab-3d-viewport{width:100%;min-height:300px}
 .lab-scene.lab-scene-webgl .lab-3d-station-picker{padding:0 2px 2px}
+
+.lab-session-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;padding:13px 15px;border:1px solid #285064;border-radius:14px;background:#0b2230}
+.lab-session-controls>div{display:grid;grid-template-columns:9px auto;align-items:center;column-gap:8px;row-gap:2px}
+.lab-session-controls>div small{grid-column:2;color:var(--muted);font-size:10px}
+.lab-session-controls>div strong{font-size:12px}
+.lab-session-idle-dot{width:7px;height:7px;border-radius:50%;background:#a18a55}
+.lab-session-controls>button{border:1px solid #38d6bd;border-radius:10px;padding:9px 14px;background:#123d3b;color:#c5fff2;font-size:11px;font-weight:800;cursor:pointer}
+.lab-session-controls>button:disabled{opacity:.55;cursor:wait}
+.lab-session-controls>p{width:100%;margin:0;color:#a8e7d8;font-size:11px}
