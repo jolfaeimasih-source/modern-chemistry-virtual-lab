@@ -14,6 +14,7 @@ export default async function VirtualLabCatalogPage() {
     <main className="workspace virtual-lab-shell">
       <a className="lab-back-link" href="/student">← پنل دانش‌آموز</a>
       <header className="workspace-header"><span className="eyebrow">VIRTUAL LAB · STUDENT</span><h1>کاتالوگ آزمایش‌ها</h1><p>آزمایش‌های اجرایی و مسیرهای توسعه در شاخه‌های شیمی</p></header>
+      <section className="welcome-card" style={{marginBottom:20}}><h2>آزمایش جدیدی در ذهن دارید؟</h2><p>حتی اگر در کاتالوگ نیست، درخواست خود را ثبت کنید تا دستیار علمی به شما در طراحی آن کمک کند.</p><a className="submit" href="/experiment-studio">طراحی آزمایش جدید با هوش مصنوعی</a><p><a href="/laboratory/experiments">فهرست آزمایش‌های انجام‌شده</a></p></section>
       <div className="lab-category-grid">
         {categories.map((category) => <section className="lab-category-card" key={category.title}>
           <div className="lab-category-heading"><h2>{category.title}</h2><p>{category.text}</p></div>
