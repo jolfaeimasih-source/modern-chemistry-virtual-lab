@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requireUser } from '../../lib/auth/guards';
 import { createClient } from '../../lib/supabase/server';
+import { createOrganizationFinancePeriod, createOrganizationInvoice, postOrganizationInvoice } from './actions';
 
 const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
 const money = (value, currency) => [number(value), currency].filter(Boolean).join(' ');
@@ -63,12 +64,19 @@ export default async function OrganizationFinancePage() {
     supabase.from('bank_statement_imports')
       .select('id, bank_account_label, currency, starts_on, ends_on, status, created_at, organization_id')
       .in('organization_id', organizationIds).order('created_at', { ascending: false }).limit(8),
+    supabase.from('finance_periods').select('id,organization_id,period_name,starts_on,ends_on,status').in('organization_id',organizationIds).order('starts_on',{ascending:false}).limit(20),
+    supabase.from('product_orders').select('id,organization_id,order_number,status,payment_status,total_amount,currency,created_at').in('organization_id',organizationIds).neq('status','cancelled').order('created_at',{ascending:false}).limit(30),
+    supabase.from('sales_invoices').select('id,organization_id,source_order_id,invoice_number,status,total_amount,currency,due_on,created_at').in('organization_id',organizationIds).order('created_at',{ascending:false}).limit(30),
   ]);
 
   const recentInvoices = recentInvoicesResult.error ? [] : recentInvoicesResult.data ?? [];
   const recentOrders = recentOrdersResult.error ? [] : recentOrdersResult.data ?? [];
   const recentEntries = recentEntriesResult.error ? [] : recentEntriesResult.data ?? [];
   const recentBankImports = recentBankResult.error ? [] : recentBankResult.data ?? [];
+  const periods = periodsResult.error ? [] : periodsResult.data ?? [];
+  const organizationOrders = organizationOrdersResult.error ? [] : organizationOrdersResult.data ?? [];
+  const organizationInvoices = organizationInvoicesResult.error ? [] : organizationInvoicesResult.data ?? [];
+  const invoicedOrderIds = new Set(organizationInvoices.map((item) => item.source_order_id).filter(Boolean));
   const organizationName = new Map(organizations.map((item) => [item.id, item.display_name]));
   const metrics = [
     { label: 'کل فاکتورهای سازمانی', value: invoices, note: 'اسناد فروش قابل مشاهده در سازمان‌های مجاز' },
