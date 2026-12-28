@@ -139,11 +139,16 @@ export default async function OrganizationDashboardPage({ params }) {
       </section>
 
       <section className="welcome-card" style={{ marginTop: 24 }}>
-        <h2>بخش‌های فضای کاری</h2>
+        <h2>ورود به کارتابل‌های مجاز</h2>
         <div className="feature-list">
-          <article className="feature"><span className="feature-icon">🧪</span><span><strong>آزمایشگاه مجازی</strong><br /><small>محیط اجرای آزمایش‌ها در مرحله توسعه</small></span></article>
-          <article className="feature"><span className="feature-icon">📚</span><span><strong>دوره‌ها و کلاس‌ها</strong><br /><small>مدیریت فعالیت‌های آموزشی در مرحله توسعه</small></span></article>
-          <article className="feature"><span className="feature-icon">📊</span><span><strong>گزارش‌ها و نتایج</strong><br /><small>سوابق و گزارش‌های سازمان در مرحله توسعه</small></span></article>
+          {membership.member_role === 'billing_manager' && <article className="feature"><span className="feature-icon">💳</span><span><strong>کارتابل مالی</strong><br /><Link href="/finance">فاکتورها، خرید و گزارش مالی سازمان</Link></span></article>}
+          {['owner','org_admin','lab_manager'].includes(membership.member_role) && <article className="feature"><span className="feature-icon">🧪</span><span><strong>مدیریت آزمایشگاه</strong><br /><Link href="/lab-management">تجهیزات، مواد و رزرو منابع</Link></span></article>}
+          {['owner','org_admin','researcher'].includes(membership.member_role) && <article className="feature"><span className="feature-icon">🔬</span><span><strong>کارتابل پژوهش</strong><br /><Link href="/research">پروژه‌ها و اجراهای آزمایش</Link></span></article>}
+          {membership.member_role === 'teacher' && <article className="feature"><span className="feature-icon">📚</span><span><strong>کارتابل مدرس</strong><br /><Link href="/teacher">کلاس‌ها، تکالیف و ارزیابی</Link></span></article>}
+          {membership.member_role === 'student' && <article className="feature"><span className="feature-icon">📝</span><span><strong>کارتابل دانش‌آموز</strong><br /><Link href="/student">تمرین‌ها و پاسخ‌ها</Link></span></article>}
+          {membership.member_role === 'staff' && <article className="feature"><span className="feature-icon">🧰</span><span><strong>عملیات کاری</strong><br /><Link href="/staff/operations">سفارش‌های ارجاع‌شده و گزارش انجام کار</Link></span></article>}
+          {membership.member_role === 'viewer' && <article className="feature"><span className="feature-icon">📊</span><span><strong>گزارش‌های سازمانی</strong><br /><Link href="/reports">گزارش‌های فقط‌خواندنی</Link></span></article>}
+          {['owner','org_admin'].includes(membership.member_role) && <article className="feature"><span className="feature-icon">👥</span><span><strong>مدیریت سازمان</strong><br /><Link href="/organizations">اعضا و دعوت همکاران</Link></span></article>}
         </div>
       </section>
     </main>
