@@ -1,6 +1,6 @@
 import { requireRole } from '../../../lib/auth/guards';
 import { createClient } from '../../../lib/supabase/server';
-import { enqueueIntelligenceTask, processLocalIntelligenceTask, reviewIntelligenceApproval } from './actions';
+import { enqueueIntelligenceTask, enqueueMarketDiscoveryTask, processLocalIntelligenceTask, reviewIntelligenceApproval } from './actions';
 import VoicePanel from './voice-panel';
 
 const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
@@ -81,7 +81,20 @@ export default async function IntelligencePage({ searchParams }) {
       </section>
       <VoicePanel />
       <section className="intelligence-section">
-        <div className="intelligence-section-heading"><div><span className="eyebrow">NEW TASK</span><h2>ثبت وظیفه برای صف اجرا</h2></div></div>
+        <div className="intelligence-section-heading"><div><span className="eyebrow">MARKET LEAD DISCOVERY</span><h2>تعریف مأموریت کشف مشتریان بالقوه</h2></div></div>
+        <p className="intelligence-muted">این فرم یک مأموریت ساخت‌یافته برای عامل تحقیقات بازار در صف هوش مرکزی ثبت می‌کند. تا زمانی که اتصال‌دهنده منبع وب و worker جست‌وجو فعال و آزموده نشده باشد، ثبت مأموریت به معنی انجام جست‌وجوی واقعی یا تولید مشتری تأییدشده نیست.</p>
+        <form action={enqueueMarketDiscoveryTask} className="intelligence-task-form">
+          <label>کشور (کد دوحرفی)<input name="country_code" required minLength={2} maxLength={2} defaultValue="IR" /></label>
+          <label>استان / منطقه<input name="region" maxLength={120} placeholder="مثلاً تهران، اصفهان، خراسان رضوی" /></label>
+          <label>بخش هدف بازار<select name="target_segment" defaultValue="laboratories"><option value="laboratories">آزمایشگاه‌ها</option><option value="universities">دانشگاه‌ها و مراکز پژوهشی</option><option value="industrial_qc">کارخانه‌ها و کنترل کیفیت</option><option value="schools">مدارس و مراکز آموزشی</option><option value="medical_labs">آزمایشگاه‌های تشخیص طبی</option><option value="all">همه بخش‌ها</option></select></label>
+          <label>گروه محصولات / نیاز<input name="product_categories" maxLength={500} placeholder="مواد شیمیایی، تجهیزات، شیشه‌آلات..." /></label>
+          <label>کلیدواژه‌های جست‌وجو<input name="keywords" maxLength={500} placeholder="آزمایشگاه آب، کنترل کیفیت، تحقیق و توسعه..." /></label>
+          <label>تعداد حداکثر نتایج<input name="max_results" type="number" min={5} max={100} defaultValue={25} /></label>
+          <div className="intelligence-task-form-wide"><button type="submit" className="button-primary">ثبت مأموریت در صف هوش مرکزی</button></div>
+        </form>
+      </section>
+      <section className="intelligence-section">
+        <div className="intelligence-section-heading"><div><span className="eyebrow">NEW TASK</span><h2>ثبت وظیفه عمومی برای صف اجرا</h2></div></div>
         <form action={enqueueIntelligenceTask} className="intelligence-task-form">
           <label>نوع وظیفه<input name="task_type" required minLength={2} maxLength={80} placeholder="market_analysis" /></label>
           <label>عنوان<input name="title" required minLength={2} maxLength={200} /></label>
