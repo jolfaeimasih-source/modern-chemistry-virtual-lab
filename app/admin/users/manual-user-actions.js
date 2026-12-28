@@ -1,6 +1,6 @@
 'use server';
 
-import { createCipheriv, randomBytes } from 'node:crypto';
+import { createCipheriv, randomBytes, randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { requireRole } from '../../../lib/auth/guards';
@@ -8,7 +8,7 @@ import { requireRole } from '../../../lib/auth/guards';
 const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const ROOT_ADMIN_EMAIL = 'jolfa@gmail.com';
-const TEST_EMAIL = /^[a-z0-9._-]+\\.test@modernshimiespadan\\.ir$/;
+const TEST_EMAIL = /^[a-z0-9._-]+\.test@modernshimiespadan\.ir$/;
 const allowedRoles = new Set([
   'admin', 'sales_manager', 'sales',
   'owner', 'org_admin', 'lab_manager', 'researcher', 'teacher',
@@ -51,17 +51,22 @@ async function getAuthorizedAdmin() {
 
 export async function createManagedUser(formData) {
   const admin = await getAuthorizedAdmin();
-  const email = String(formData.get('email') || '').trim().toLowerCase();
-  const fullName = String(formData.get('fullName') || '').trim();
+  const fullName = String(formData.get('fullName') || '').trim().replace(/\s+/g, ' ');
   const password = String(formData.get('password') || '');
+  const email = `manual-${randomUUID()}.test@modernshimiespadan.ir`;
   const role = String(formData.get('role') || '');
   const organizationId = String(formData.get('organizationId') || '') || null;
 
-  if (!TEST_EMAIL.test(email) || email === ROOT_ADMIN_EMAIL) {
-    throw new Error('در این مسیر فقط حساب‌های آزمایشی با الگوی ‎.test@modernshimiespadan.ir‎ قابل ساخت هستند.');
-  }
-  if (fullName.length < 2 || fullName.length > 120) throw new Error('نام کاربر باید بین ۲ تا ۱۲۰ نویسه باشد.');
-  if (password.length < 12 || password.length > 128) throw new Error('رمز عبور باید حداقل ۱۲ و حداکثر ۱۲۸ نویسه باشد.');
+  if (fullName.length < 2 || fullName.length > 120) throw new Error('نام و نام خانوادگی باید بین ۲ تا ۱۲۰ نویسه باشد.');
+  if (password.length < 8 || password.length > 128) throw new Error('رمز عبور باید حداقل ۸ و حداکثر ۱۲۸ نویسه باشد.');
+
+  const normalizedName = fullName.normalize('NFKC').toLocaleLowerCase('fa');
+  const { data: existingUsers, error: usersLookupError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+  if (usersLookupError) throw new Error('بررسی نام کاربران موجود انجام نشد.');
+  const duplicateName = existingUsers.users.some((user) =>
+    String(user.user_metadata?.full_name || '').normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('fa') === normalizedName
+  );
+  if (duplicateName) throw new Error('این نام و نام خانوادگی قبلاً ثبت شده است؛ برای ورود بدون ایمیل، نام کامل هر کاربر باید یکتا باشد.');
   if (!allowedRoles.has(role)) throw new Error('نقش انتخاب‌شده معتبر نیست.');
   if (organizationRoles.has(role) && !organizationId) throw new Error('برای این نقش باید سازمان را انتخاب کنید.');
   if (organizationId && !uuidPattern.test(organizationId)) throw new Error('شناسه سازمان معتبر نیست.');
@@ -138,16 +143,21 @@ export async function createManagedUser(formData) {
 export async function deleteManagedUser(formData) {
   const admin = await getAuthorizedAdmin();
   const userId = String(formData.get('userId') || '');
-  const confirmEmail = String(formData.get('confirmEmail') || '').trim().toLowerCase();
+  const confirmation = String(formData.get('confirmName') || formData.get('confirmEmail') || '').trim();
 
   if (!uuidPattern.test(userId)) throw new Error('شناسه کاربر معتبر نیست.');
-  if (!confirmEmail) throw new Error('برای حذف، ایمیل حساب را در کادر تأیید وارد کنید.');
+  if (!confirmation) throw new Error('برای تأیید حذف، نام کامل یا ایمیل حساب را وارد کنید.');
 
   const { data, error: lookupError } = await admin.auth.admin.getUserById(userId);
   if (lookupError || !data?.user) throw new Error('حساب کاربر پیدا نشد.');
   const targetEmail = String(data.user.email || '').toLowerCase();
+  const isInternalTestAccount = TEST_EMAIL.test(targetEmail);
+  const targetName = String(data.user.user_metadata?.full_name || '').trim();
+  const expectedConfirmation = isInternalTestAccount ? targetName : targetEmail;
 
-  if (!targetEmail || targetEmail !== confirmEmail) throw new Error('ایمیل تأیید با ایمیل حساب یکسان نیست.');
+  if (!expectedConfirmation || confirmation.normalize('NFKC').toLocaleLowerCase('fa') !== expectedConfirmation.normalize('NFKC').toLocaleLowerCase('fa')) {
+    throw new Error(isInternalTestAccount ? 'نام واردشده با نام کامل حساب یکسان نیست.' : 'ایمیل تأیید با ایمیل حساب یکسان نیست.');
+  }
   if (targetEmail === ROOT_ADMIN_EMAIL || userId === (await requireRole(['admin'])).sub) {
     throw new Error('حذف حساب مدیر کل اصلی یا حسابی که با آن وارد شده‌اید ممنوع است.');
   }
