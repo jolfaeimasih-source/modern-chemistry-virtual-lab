@@ -105,14 +105,12 @@ export default async function RoleWorkspacePage() {
         ))}
       </section>
 
-      {['sales','billing_manager','owner','org_admin','lab_manager','researcher','teacher','student','staff','viewer'].includes(role) ? (
-        <section className="welcome-card" style={{ marginTop: 24 }}>
-          <h2>طراحی آزمایش و محصول با هوش مصنوعی</h2>
-          <p>درخواست یک آزمایش جدید یا توسعه محصول را ثبت کنید و با دستیار علمی برای تدوین طرح و پروتکل پیشنهادی گفتگو کنید.</p>
-          <Link className="submit" href="/experiment-studio">شروع طراحی آزمایش یا محصول</Link>
-          <p><Link href="/laboratory/experiments">مشاهده فهرست مرکزی آزمایش‌های تکمیل‌شده</Link></p>
-        </section>
-      ) : null}
+      <section className="welcome-card" style={{ marginTop: 24 }}>
+        <h2>طراحی آزمایش و محصول با هوش مصنوعی</h2>
+        <p>درخواست یک آزمایش جدید یا توسعه محصول را ثبت کنید و با دستیار علمی برای تدوین طرح و پروتکل پیشنهادی گفتگو کنید.</p>
+        <Link className="submit" href="/experiment-studio">شروع طراحی آزمایش یا محصول</Link>
+        <p><Link href="/laboratory/experiments">مشاهده فهرست مرکزی آزمایش‌های تکمیل‌شده</Link></p>
+      </section>
 
       <section className="welcome-card" style={{ marginTop: 24 }}>
         <h2>آزمایشگاه مجازی</h2>
