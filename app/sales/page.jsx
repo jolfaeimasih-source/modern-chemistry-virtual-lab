@@ -8,7 +8,7 @@ const date = (value) => value ? new Date(value).toLocaleString('fa-IR') : 'بد�
 const stageLabels = { new: 'جدید', contacted: 'تماس‌گرفته', qualified: 'واجد شرایط', customer: 'مشتری', inactive: 'غیرفعال' };
 
 export default async function SalesWorkspacePage() {
-  const claims = await requireRole(['sales_manager', 'sales']);
+  const claims = await requireRole(['admin', 'sales_manager', 'sales']);
   const role = claims.app_metadata?.role;
   const supabase = await createClient();
   const [contactsResult, opportunitiesResult, activitiesResult] = await Promise.all([
@@ -21,7 +21,7 @@ export default async function SalesWorkspacePage() {
   const activities = activitiesResult.data ?? [];
   const pendingActivities = activities.filter((item) => item.status === 'pending');
   const overdueActivities = pendingActivities.filter((item) => item.due_at && new Date(item.due_at) < new Date());
-  const roleName = role === 'sales_manager' ? 'مدیر فروش' : 'کارشناس فروش';
+  const roleName = role === 'admin' ? 'مدیر کل' : role === 'sales_manager' ? 'مدیر فروش' : 'کارشناس فروش';
 
   return (
     <main className="workspace finance-shell">
