@@ -248,3 +248,7 @@
 .lab-3d-station-picker button{border:1px solid #2b5060;border-radius:11px;padding:9px 12px;background:#0b2130;color:#c7dce1;font-size:12px;cursor:pointer}
 .lab-3d-station-picker button.is-selected{border-color:#38d6bd;background:#123d3b;color:#bffff0;box-shadow:0 0 0 2px #38d6bd20}
 @media(max-width:620px){.lab-3d-viewport{height:340px}.lab-3d-help{inset:auto 8px 8px 8px;text-align:center}.lab-3d-overlay{inset:8px}.lab-3d-scene-label{font-size:10px}.lab-3d-overlay button{font-size:10px;padding:7px 9px}}
+
+.lab-scene.lab-scene-webgl{height:auto;min-height:0;overflow:visible}
+.lab-scene.lab-scene-webgl .lab-3d-viewport{width:100%;min-height:300px}
+.lab-scene.lab-scene-webgl .lab-3d-station-picker{padding:0 2px 2px}
