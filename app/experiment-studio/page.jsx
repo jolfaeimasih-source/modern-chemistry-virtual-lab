@@ -3,11 +3,9 @@ import { requireUser } from '../../lib/auth/guards';
 import { createClient } from '../../lib/supabase/server';
 import { createExperimentProject } from './actions';
 
-const allowedRoles = ['sales','billing_manager','owner','org_admin','lab_manager','researcher','teacher','student','staff','viewer'];
 
 export default async function ExperimentStudioPage() {
   const claims = await requireUser();
-  if (!allowedRoles.includes(claims.app_metadata?.role)) return <main className="workspace"><h1>این بخش برای نقش حساب شما فعال نیست.</h1></main>;
   const supabase = await createClient();
   const { data } = await supabase.from('research_projects')
     .select('id,title,project_type,status,created_at')
