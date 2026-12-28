@@ -1,6 +1,6 @@
 'use server';
 
-import { createCipheriv, randomBytes, randomUUID } from 'node:crypto';
+import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { requireRole } from '../../../lib/auth/guards';
@@ -9,6 +9,7 @@ const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const ROOT_ADMIN_EMAIL = 'jolfa@gmail.com';
 const TEST_EMAIL = /^[a-z0-9._-]+\.test@modernshimiespadan\.ir$/;
+const INTERNAL_MANUAL_EMAIL = /^manual-[a-f0-9]{32}\.test@modernshimiespadan\.ir$/;
 const allowedRoles = new Set([
   'admin', 'sales_manager', 'sales',
   'owner', 'org_admin', 'lab_manager', 'researcher', 'teacher',
@@ -53,7 +54,6 @@ export async function createManagedUser(formData) {
   const admin = await getAuthorizedAdmin();
   const fullName = String(formData.get('fullName') || '').trim().replace(/\s+/g, ' ');
   const password = String(formData.get('password') || '');
-  const email = `manual-${randomUUID()}.test@modernshimiespadan.ir`;
   const role = String(formData.get('role') || '');
   const organizationId = String(formData.get('organizationId') || '') || null;
 
@@ -61,12 +61,15 @@ export async function createManagedUser(formData) {
   if (password.length < 8 || password.length > 128) throw new Error('رمز عبور باید حداقل ۸ و حداکثر ۱۲۸ نویسه باشد.');
 
   const normalizedName = fullName.normalize('NFKC').toLocaleLowerCase('fa');
+  const emailHash = createHash('sha256').update(normalizedName, 'utf8').digest('hex').slice(0, 32);
+  const internalEmail = `manual-${emailHash}.test@modernshimiespadan.ir`;
   const { data: existingUsers, error: usersLookupError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
   if (usersLookupError) throw new Error('بررسی نام کاربران موجود انجام نشد.');
   const duplicateName = existingUsers.users.some((user) =>
     String(user.user_metadata?.full_name || '').normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('fa') === normalizedName
   );
   if (duplicateName) throw new Error('این نام و نام خانوادگی قبلاً ثبت شده است؛ برای ورود بدون ایمیل، نام کامل هر کاربر باید یکتا باشد.');
+  const email = internalEmail;
   if (!allowedRoles.has(role)) throw new Error('نقش انتخاب‌شده معتبر نیست.');
   if (organizationRoles.has(role) && !organizationId) throw new Error('برای این نقش باید سازمان را انتخاب کنید.');
   if (organizationId && !uuidPattern.test(organizationId)) throw new Error('شناسه سازمان معتبر نیست.');
@@ -151,7 +154,7 @@ export async function deleteManagedUser(formData) {
   const { data, error: lookupError } = await admin.auth.admin.getUserById(userId);
   if (lookupError || !data?.user) throw new Error('حساب کاربر پیدا نشد.');
   const targetEmail = String(data.user.email || '').toLowerCase();
-  const isInternalTestAccount = TEST_EMAIL.test(targetEmail);
+  const isInternalTestAccount = INTERNAL_MANUAL_EMAIL.test(targetEmail);
   const targetName = String(data.user.user_metadata?.full_name || '').trim();
   const expectedConfirmation = isInternalTestAccount ? targetName : targetEmail;
 
