@@ -334,8 +334,12 @@ function buildAdaptiveEquipmentGroup(environment) {
   });
   return group;
 }
-\nexport default function Lab3DScene({ onSelectStation, environment = null }) {
-  const mountRef = useRef(null);\n  const sceneRef = useRef(null);\n  const interactablesRef = useRef(null);\n  const adaptiveGroupRef = useRef(null);
+
+export default function Lab3DScene({ onSelectStation, environment = null }) {
+  const mountRef = useRef(null);
+  const sceneRef = useRef(null);
+  const interactablesRef = useRef(null);
+  const adaptiveGroupRef = useRef(null);
   const callbackRef = useRef(onSelectStation);
   const [locked, setLocked] = useState(false);
   const [mobileActive, setMobileActive] = useState(false);
@@ -411,7 +415,9 @@ function buildAdaptiveEquipmentGroup(environment) {
       keyLight.shadow.camera.bottom = -9;
       scene.add(keyLight);
 
-      const interactables = buildLaboratory(scene);\n      sceneRef.current = scene;\n      interactablesRef.current = interactables;
+      const interactables = buildLaboratory(scene);
+      sceneRef.current = scene;
+      interactablesRef.current = interactables;
       // Pinned CC0 fume-hood GLB; procedural geometry remains as a fallback.
       const hoodLoader = new GLTFLoader();
       // Real, metre-scaled laboratory assets. The procedural geometry remains as a
