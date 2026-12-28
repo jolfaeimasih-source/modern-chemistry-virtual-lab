@@ -5,6 +5,56 @@ import { redirect } from 'next/navigation';
 import { requireRole } from '../../../lib/auth/guards';
 import { createClient } from '../../../lib/supabase/server';
 
+export async function enqueueMarketDiscoveryTask(formData) {
+  await requireRole(['admin']);
+  const countryCode = String(formData.get('country_code') ?? 'IR').trim().toUpperCase();
+  const region = String(formData.get('region') ?? '').trim().slice(0, 120);
+  const targetSegment = String(formData.get('target_segment') ?? '').trim();
+  const productText = String(formData.get('product_categories') ?? '').trim().slice(0, 500);
+  const keywords = String(formData.get('keywords') ?? '').trim().slice(0, 500);
+  const maxResults = Number(formData.get('max_results') ?? 25);
+  const allowedSegments = ['laboratories', 'universities', 'industrial_qc', 'schools', 'medical_labs', 'all'];
+
+  if (!/^[A-Z]{2}$/.test(countryCode)
+      || !allowedSegments.includes(targetSegment)
+      || !Number.isInteger(maxResults)
+      || maxResults < 5
+      || maxResults > 100) {
+    redirect('/admin/intelligence?task_error=invalid');
+  }
+
+  const productCategories = productText
+    .split(/[،,;؛]/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, 20);
+
+  const taskInput = {
+    country_code: countryCode,
+    region: region || null,
+    target_segment: targetSegment,
+    product_categories: productCategories,
+    keywords: keywords ? keywords.split(/[،,;؛]/).map((item) => item.trim()).filter(Boolean).slice(0, 20) : [],
+    max_results: maxResults,
+    discovery_mode: 'public_sources_only',
+    require_source_evidence: true,
+    require_human_review: true,
+    outbound_contact_allowed: false,
+  };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('enqueue_ai_task', {
+    task_type: 'market_lead_discovery',
+    task_title: 'کشف مشتریان بالقوه و فرصت‌های بازار',
+    task_description: 'جست‌وجو و تحلیل مجموعه‌های بالقوه از منابع عمومی و مجاز؛ خروجی باید همراه منبع، شواهد، سطح اطمینان و پیشنهاد اقدام باشد. هیچ تماس یا پیام بیرونی انجام نده.',
+    target_agent: 'market_intelligence',
+    task_priority: 2,
+    task_input: taskInput,
+  });
+
+  redirect(error ? '/admin/intelligence?task_error=enqueue' : '/admin/intelligence?task_queued=1');
+}
+
 export async function enqueueIntelligenceTask(formData) {
   await requireRole(['admin']);
   const taskType = String(formData.get('task_type') ?? '').trim();
