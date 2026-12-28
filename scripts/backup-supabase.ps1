@@ -35,7 +35,8 @@ try {
     foreach ($artifact in $artifacts) {
         $file = Join-Path $targetDir $artifact.Name
         Write-Host "Creating $($artifact.Name)..."
-        & supabase db dump "--remote=$env:SUPABASE_DB_URL" @($artifact.Args) "--file=$file"
+        $dumpArgs = @("--remote=$env:SUPABASE_DB_URL") + $artifact.Args + @("--file=$file")
+        & supabase db dump @dumpArgs
         if ($LASTEXITCODE -ne 0) { throw "Supabase dump failed for $($artifact.Name) (exit $LASTEXITCODE)." }
         if (-not (Test-Path -LiteralPath $file) -or (Get-Item -LiteralPath $file).Length -le 0) {
             throw "Backup artifact is missing or empty: $($artifact.Name)"
