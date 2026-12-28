@@ -13,7 +13,7 @@ export async function POST(request) {
   }
 
   const role = claims.app_metadata?.role;
-  if (['admin', 'sales_manager', 'sales'].includes(role)) {
+  if (['admin', 'sales_manager'].includes(role)) {
     return NextResponse.json({ error: 'این راهنما برای نقش‌های آزمایشگاهی فعال است.' }, { status: 403 });
   }
 
