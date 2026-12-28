@@ -97,7 +97,7 @@ export default async function AdminUsersPage() {
                 <article className="feature admin-organization admin-user-row" key={user.user_id}>
                   <div className="admin-user-identity">
                     <h3>{user.full_name || 'بدون نام نمایشی'}</h3>
-                    {user.email?.toLowerCase().endsWith('.test@modernshimiespadan.ir') ? (
+                    {/^manual-[a-f0-9]{32}\.test@modernshimiespadan\.ir$/i.test(user.email || '') ? (
                       <p>روش ورود: نام و نام خانوادگی + رمز عبور</p>
                     ) : (
                       <p dir="ltr">{user.email || 'بدون ایمیل'}</p>
@@ -131,8 +131,8 @@ export default async function AdminUsersPage() {
                   </form>
                   <form className="admin-actions" action={deleteManagedUser}>
                     <input type="hidden" name="userId" value={user.user_id} />
-                    <label>برای حذف، {user.email?.toLowerCase().endsWith('.test@modernshimiespadan.ir') ? 'نام کامل' : 'ایمیل'} همین حساب را وارد کنید</label>
-                    <input name={user.email?.toLowerCase().endsWith('.test@modernshimiespadan.ir') ? 'confirmName' : 'confirmEmail'} type="text" required autoComplete="off" placeholder={user.full_name || user.email || 'تأیید حساب'} disabled={isCurrentUser || user.email?.toLowerCase() === 'jolfa@gmail.com'} dir={user.email?.toLowerCase().endsWith('.test@modernshimiespadan.ir') ? 'rtl' : 'ltr'} />
+                    <label>برای حذف، {/^manual-[a-f0-9]{32}\.test@modernshimiespadan\.ir$/i.test(user.email || '') ? 'نام کامل' : 'ایمیل'} همین حساب را وارد کنید</label>
+                    <input name={/^manual-[a-f0-9]{32}\.test@modernshimiespadan\.ir$/i.test(user.email || '') ? 'confirmName' : 'confirmEmail'} type="text" required autoComplete="off" placeholder={user.full_name || user.email || 'تأیید حساب'} disabled={isCurrentUser || user.email?.toLowerCase() === 'jolfa@gmail.com'} dir={/^manual-[a-f0-9]{32}\.test@modernshimiespadan\.ir$/i.test(user.email || '') ? 'rtl' : 'ltr'} />
                     <button className="submit" type="submit" disabled={isCurrentUser || user.email?.toLowerCase() === 'jolfa@gmail.com'}>
                       {isCurrentUser || user.email?.toLowerCase() === 'jolfa@gmail.com' ? 'حساب مدیر کل محافظت شده است' : 'حذف دائمی کاربر'}
                     </button>
