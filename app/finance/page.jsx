@@ -44,6 +44,7 @@ export default async function OrganizationFinancePage() {
     invoices, openInvoices, purchaseOrders, postedEntries, openPeriods,
     pendingBankImports, expiredLots, recentInvoicesResult,
     recentOrdersResult, recentEntriesResult, recentBankResult,
+    periodsResult, organizationOrdersResult, organizationInvoicesResult,
   ] = await Promise.all([
     countRows(supabase, 'sales_invoices', organizationIds),
     countRows(supabase, 'sales_invoices', organizationIds, (q) => q.in('status', ['issued', 'partially_paid'])),
