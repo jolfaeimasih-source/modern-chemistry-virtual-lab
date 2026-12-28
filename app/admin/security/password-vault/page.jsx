@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function TestPasswordVaultPage() {
   const claims = await requireRole(['admin']);
-  if (String(claims.email || '').toLowerCase() !== 'jolfa@gmail.com') {
+  if (String(claims.email || '').toLowerCase() !== 'jolfaeimasih@gmail.com') {
     return <main className="workspace finance-shell"><section className="finance-notice">این بخش فقط برای حساب اصلی مدیر کل فعال است.</section></main>;
   }
 
