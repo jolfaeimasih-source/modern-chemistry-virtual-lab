@@ -266,8 +266,76 @@ function buildLaboratory(scene) {
   return interactables;
 }
 
-export default function Lab3DScene({ onSelectStation }) {
-  const mountRef = useRef(null);
+
+function buildAdaptiveEquipmentGroup(environment) {
+  const group = new THREE.Group();
+  group.name = 'adaptive-environment-equipment';
+  const frame = new THREE.MeshStandardMaterial({ color: 0x526a70, roughness: 0.34, metalness: 0.35 });
+  const body = new THREE.MeshStandardMaterial({ color: 0xd4dedb, roughness: 0.42, metalness: 0.12 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0xb9e3e8, roughness: 0.12, transmission: 0.62, transparent: true, opacity: 0.58 });
+  const screen = new THREE.MeshStandardMaterial({ color: 0x173f48, emissive: 0x1c7774, emissiveIntensity: 0.55, roughness: 0.2 });
+  const items = (environment?.equipment || []).slice(0, 5);
+  items.forEach((label, index) => {
+    const item = new THREE.Group();
+    item.userData = { pickable: true, label, station: environment.stationKey || 'bench' };
+    const lower = String(label).toLocaleLowerCase('fa');
+    const addBox = (size, position, mat = body) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), mat);
+      mesh.position.set(...position);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      item.add(mesh);
+    };
+    if (lower.includes('میکروسکوپ') || lower.includes('microscope')) {
+      addBox([0.48, 0.08, 0.34], [0, 0.05, 0], frame);
+      addBox([0.09, 0.48, 0.1], [0.12, 0.29, -0.05], frame);
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.3, 20), frame);
+      tube.position.set(0.12, 0.57, -0.05); tube.rotation.z = -0.35; item.add(tube);
+      addBox([0.3, 0.035, 0.22], [0.03, 0.2, 0.02], body);
+    } else if (lower.includes('سانتریفیوژ') || lower.includes('centrifuge')) {
+      addBox([0.52, 0.3, 0.42], [0, 0.16, 0], body);
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.07, 32), frame);
+      lid.position.y = 0.34; item.add(lid);
+    } else if (lower.includes('ترازو') || lower.includes('balance')) {
+      addBox([0.42, 0.22, 0.32], [0, 0.11, 0], body);
+      addBox([0.27, 0.035, 0.22], [0, 0.25, 0], frame);
+      addBox([0.16, 0.07, 0.025], [0, 0.16, 0.17], screen);
+    } else if (lower.includes('اسپکترو') || lower.includes('آنالایزر') || lower.includes('دستگاه') || lower.includes('hplc') || lower.includes('کروماتوگراف')) {
+      addBox([0.55, 0.42, 0.38], [0, 0.21, 0], body);
+      addBox([0.28, 0.18, 0.025], [0, 0.3, 0.2], screen);
+      addBox([0.13, 0.035, 0.025], [0, 0.1, 0.205], frame);
+    } else if (lower.includes('بورت') || lower.includes('پیپت') || lower.includes('پایه')) {
+      addBox([0.42, 0.06, 0.28], [0, 0.03, 0], frame);
+      addBox([0.045, 0.58, 0.045], [0, 0.34, 0], frame);
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.48, 16), glass);
+      tube.position.set(0.12, 0.34, 0); item.add(tube);
+    } else if (lower.includes('بشر') || lower.includes('ارلن') || lower.includes('ظروف') || lower.includes('شیشه')) {
+      const vessel = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.34, 24, 1, true), glass);
+      vessel.position.y = 0.19; item.add(vessel);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.025, 24), glass);
+      base.position.y = 0.025; item.add(base);
+    } else {
+      addBox([0.48, 0.28, 0.36], [0, 0.14, 0], body);
+      addBox([0.22, 0.11, 0.025], [0, 0.22, 0.19], screen);
+      addBox([0.12, 0.035, 0.025], [0, 0.06, 0.19], frame);
+    }
+    item.position.set(-1.75 + index * 0.86, 1.06, 0.12);
+    const canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 112;
+    const context = canvas.getContext('2d');
+    context.fillStyle = 'rgba(7, 24, 34, .9)'; context.fillRect(0, 0, 512, 112);
+    context.fillStyle = '#e5f5ef'; context.font = 'bold 34px Arial';
+    context.textAlign = 'center'; context.textBaseline = 'middle';
+    context.fillText(String(label).slice(0, 24), 256, 56);
+    const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
+    tag.position.set(0, 0.82, 0); tag.scale.set(0.9, 0.2, 1); item.add(tag);
+    group.add(item);
+  });
+  return group;
+}
+\nexport default function Lab3DScene({ onSelectStation, environment = null }) {
+  const mountRef = useRef(null);\n  const sceneRef = useRef(null);\n  const interactablesRef = useRef(null);\n  const adaptiveGroupRef = useRef(null);
   const callbackRef = useRef(onSelectStation);
   const [locked, setLocked] = useState(false);
   const [mobileActive, setMobileActive] = useState(false);
@@ -343,7 +411,7 @@ export default function Lab3DScene({ onSelectStation }) {
       keyLight.shadow.camera.bottom = -9;
       scene.add(keyLight);
 
-      const interactables = buildLaboratory(scene);
+      const interactables = buildLaboratory(scene);\n      sceneRef.current = scene;\n      interactablesRef.current = interactables;
       // Pinned CC0 fume-hood GLB; procedural geometry remains as a fallback.
       const hoodLoader = new GLTFLoader();
       // Real, metre-scaled laboratory assets. The procedural geometry remains as a
@@ -639,6 +707,31 @@ export default function Lab3DScene({ onSelectStation }) {
       };
     }
   }, []);
+
+  useEffect(() => {
+    const scene = sceneRef.current;
+    const interactables = interactablesRef.current;
+    if (!scene || !interactables) return;
+    if (adaptiveGroupRef.current) {
+      scene.remove(adaptiveGroupRef.current);
+      const old = adaptiveGroupRef.current;
+      old.traverse((object) => {
+        object.geometry?.dispose?.();
+        if (Array.isArray(object.material)) object.material.forEach((entry) => entry.dispose?.());
+        else object.material?.dispose?.();
+        object.material?.map?.dispose?.();
+      });
+      const index = interactables.indexOf(old);
+      if (index >= 0) interactables.splice(index, 1);
+      adaptiveGroupRef.current = null;
+    }
+    if (!environment?.equipment?.length) return;
+    const nextGroup = buildAdaptiveEquipmentGroup(environment);
+    scene.add(nextGroup);
+    interactables.push(nextGroup);
+    adaptiveGroupRef.current = nextGroup;
+    setMessage('تجهیزات متناسب با «' + (environment.title || 'آزمایش انتخابی') + '» در میز کار بارگذاری شدند.');
+  }, [environment]);
 
   function startMobile() {
     mobileActiveRef.current = true;
