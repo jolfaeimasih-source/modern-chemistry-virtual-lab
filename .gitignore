@@ -19,3 +19,7 @@ local-ai/speech/*.pid
 local-ai/speech/*.log
 __pycache__/
 *.py[cod]
+
+# Local database backups can contain sensitive user and authentication data.
+backups/
+*.sql
