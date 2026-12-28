@@ -267,6 +267,41 @@ function buildLaboratory(scene) {
 }
 
 
+const ADAPTIVE_ASSET_BASE = 'https://vinish-models.pages.dev/science-lab/';
+
+function adaptiveAssetFor(label) {
+  const value = String(label).toLocaleLowerCase('fa');
+  if (value.includes('میکروسکوپ') || value.includes('microscope')) return { file: 'microscope.glb', height: 0.42 };
+  if (value.includes('سانتریفیوژ') || value.includes('centrifuge')) return { file: 'centrifuge.glb', height: 0.68 };
+  if (value.includes('ترازو') || value.includes('balance')) return { file: 'analytical-balance.glb', height: 0.34 };
+  if (value.includes('هات') || value.includes('همزن') || value.includes('hot plate')) return { file: 'hot-plate-stirrer.glb', height: 0.34 };
+  if (value.includes('بورت') || value.includes('پیپت') || value.includes('پایه') || value.includes('retort')) return { file: 'retort-stand.glb', height: 0.82 };
+  if (value.includes('رک') || value.includes('لوله آزمایش') || value.includes('test tube')) return { file: 'test-tube-rack.glb', height: 0.2 };
+  return null;
+}
+
+function addAdaptiveModelLabel(parent, label) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 112;
+  const context = canvas.getContext('2d');
+  context.fillStyle = 'rgba(7, 24, 34, .9)';
+  context.fillRect(0, 0, 512, 112);
+  context.fillStyle = '#e5f5ef';
+  context.font = 'bold 34px Arial';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText(String(label).slice(0, 24), 256, 56);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
+  tag.position.set(0, 0.9, 0);
+  tag.scale.set(1.05, 0.23, 1);
+  parent.add(tag);
+  return tag;
+}
+
+
 function buildAdaptiveEquipmentGroup(environment) {
   const group = new THREE.Group();
   group.name = 'adaptive-environment-equipment';
@@ -720,26 +755,90 @@ export default function Lab3DScene({ onSelectStation, environment = null }) {
   useEffect(() => {
     const scene = sceneRef.current;
     const interactables = interactablesRef.current;
-    if (!scene || !interactables) return;
+    if (!scene || !interactables) return undefined;
     if (adaptiveGroupRef.current) {
       scene.remove(adaptiveGroupRef.current);
       const old = adaptiveGroupRef.current;
       old.traverse((object) => {
         object.geometry?.dispose?.();
-        if (Array.isArray(object.material)) object.material.forEach((entry) => entry.dispose?.());
-        else object.material?.dispose?.();
-        object.material?.map?.dispose?.();
+        if (Array.isArray(object.material)) object.material.forEach((entry) => {
+          entry.map?.dispose?.();
+          entry.dispose?.();
+        });
+        else {
+          object.material?.map?.dispose?.();
+          object.material?.dispose?.();
+        }
       });
       const index = interactables.indexOf(old);
       if (index >= 0) interactables.splice(index, 1);
       adaptiveGroupRef.current = null;
     }
-    if (!environment?.equipment?.length) return;
-    const nextGroup = buildAdaptiveEquipmentGroup(environment);
+    if (!environment?.equipment?.length) return undefined;
+
+    let cancelled = false;
+    const nextGroup = new THREE.Group();
+    nextGroup.name = 'adaptive-environment-equipment';
+    const loader = new GLTFLoader();
+    loader.setCrossOrigin('anonymous');
+    const equipment = environment.equipment.slice(0, 5);
+
+    equipment.forEach((label, index) => {
+      const x = -1.72 + index * 0.86;
+      const asset = adaptiveAssetFor(label);
+      if (!asset) {
+        const fallback = buildAdaptiveEquipmentGroup({ ...environment, equipment: [label] });
+        const item = fallback.children[0];
+        if (item) {
+          item.position.x = x;
+          item.userData = { ...item.userData, pickable: true, label, station: environment.stationKey || 'bench' };
+          nextGroup.add(item);
+        }
+        fallback.clear();
+        return;
+      }
+
+      loader.load(
+        ADAPTIVE_ASSET_BASE + asset.file,
+        (gltf) => {
+          if (cancelled) {
+            gltf.scene.traverse((part) => {
+              part.geometry?.dispose?.();
+              if (Array.isArray(part.material)) part.material.forEach((entry) => entry.dispose?.());
+              else part.material?.dispose?.();
+            });
+            return;
+          }
+          const model = gltf.scene;
+          const bounds = new THREE.Box3().setFromObject(model);
+          const size = bounds.getSize(new THREE.Vector3());
+          if (!size.y) return;
+          model.scale.setScalar(asset.height / size.y);
+          const scaled = new THREE.Box3().setFromObject(model);
+          const center = scaled.getCenter(new THREE.Vector3());
+          model.position.set(x - center.x, 1.06 - scaled.min.y, 0.12 - center.z);
+          model.name = 'adaptive-real-equipment-' + index;
+          model.userData = { pickable: true, label, station: environment.stationKey || 'bench', asset: asset.file };
+          model.traverse((part) => {
+            if (part.isMesh) {
+              part.castShadow = true;
+              part.receiveShadow = true;
+              part.userData = { ...part.userData, pickable: true, label, station: environment.stationKey || 'bench' };
+            }
+          });
+          addAdaptiveModelLabel(model, label);
+          nextGroup.add(model);
+        },
+        undefined,
+        (loadError) => console.warn('Adaptive laboratory model unavailable; keeping the procedural fallback:', asset.file, loadError)
+      );
+    });
+
     scene.add(nextGroup);
     interactables.push(nextGroup);
     adaptiveGroupRef.current = nextGroup;
-    setMessage('تجهیزات متناسب با «' + (environment.title || 'آزمایش انتخابی') + '» در میز کار بارگذاری شدند.');
+    setMessage('در حال آماده‌سازی تجهیزات تخصصی برای «' + (environment.title || 'آزمایش انتخابی') + '»؛ مدل‌های واقعی در صورت دسترس‌بودن بارگذاری می‌شوند.');
+    return () => { cancelled = true; };
   }, [environment]);
 
   function startMobile() {
