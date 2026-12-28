@@ -13,6 +13,9 @@ const STATION_BY_OBJECT = {
   'fume-hood': 'hood',
   'analytical-instrument': 'instruments',
   'project-desk': 'class',
+  'real-lab-bench': 'bench',
+  'real-fume-hood': 'hood',
+  'real-analytical-station': 'instruments',
 };
 
 function material(color, roughness = 0.55, metalness = 0) {
@@ -343,6 +346,93 @@ export default function Lab3DScene({ onSelectStation }) {
       const interactables = buildLaboratory(scene);
       // Pinned CC0 fume-hood GLB; procedural geometry remains as a fallback.
       const hoodLoader = new GLTFLoader();
+      // Real, metre-scaled laboratory assets. The procedural geometry remains as a
+      // resilient fallback if a third-party asset host is unavailable.
+      hoodLoader.setCrossOrigin('anonymous');
+      const hideProcedural = (names) => scene.traverse((part) => {
+        if (names.includes(part.name)) part.visible = false;
+      });
+      const addRealAsset = (url, name, position, targetHeight, metadata = {}) => {
+        hoodLoader.load(
+          url,
+          (gltf) => {
+            if (disposed) return;
+            const model = gltf.scene;
+            const rawBounds = new THREE.Box3().setFromObject(model);
+            const rawSize = rawBounds.getSize(new THREE.Vector3());
+            if (!rawSize.y) return;
+            const scale = targetHeight / rawSize.y;
+            model.scale.setScalar(scale);
+            const scaledBounds = new THREE.Box3().setFromObject(model);
+            const center = scaledBounds.getCenter(new THREE.Vector3());
+            model.position.set(
+              position[0] - center.x,
+              position[1] - scaledBounds.min.y,
+              position[2] - center.z
+            );
+            model.name = name;
+            model.userData = {
+              pickable: metadata.pickable !== false,
+              label: metadata.label || 'تجهیز واقعی آزمایشگاه',
+              station: metadata.station || null,
+            };
+            model.traverse((part) => {
+              if (part.isMesh) {
+                part.castShadow = true;
+                part.receiveShadow = true;
+                if (part.material) {
+                  const materials = Array.isArray(part.material) ? part.material : [part.material];
+                  materials.forEach((entry) => {
+                    if ('envMapIntensity' in entry) entry.envMapIntensity = 1.15;
+                  });
+                }
+              }
+            });
+            scene.add(model);
+            interactables.push(model);
+            if (name === 'real-lab-bench') {
+              hideProcedural(['bench-cabinet', 'cabinet-door', 'cabinet-handle', 'bench-top', 'backsplash']);
+            }
+            if (name === 'real-centrifuge') {
+              hideProcedural(['analytical-instrument', 'instrument-screen', 'instrument-display']);
+            }
+          },
+          undefined,
+          (loadError) => console.warn('Real laboratory asset unavailable; procedural fallback retained:', name, loadError)
+        );
+      };
+
+      // Vinish.Dev science-lab models: CC BY 4.0; attribution is recorded in
+      // ASSET_CREDITS.md. Models are metre-scaled and face +Z.
+      const vinish = 'https://vinish-models.pages.dev/science-lab/';
+      addRealAsset(vinish + 'lab-bench.glb', 'real-lab-bench', [-5.05, 0, -4.55], 1.88, {
+        pickable: false, label: 'میز استاندارد آزمایشگاهی', station: 'bench',
+      });
+      addRealAsset(vinish + 'lab-bench.glb', 'real-lab-bench', [4.65, 0, -4.55], 1.88, {
+        pickable: false, label: 'میز استاندارد آزمایشگاهی', station: 'bench',
+      });
+      addRealAsset(vinish + 'microscope.glb', 'real-microscope', [-5.55, 0.94, -4.0], 0.39, {
+        label: 'میکروسکوپ نوری',
+      });
+      addRealAsset(vinish + 'centrifuge.glb', 'real-centrifuge', [4.35, 0.94, -4.0], 0.69, {
+        label: 'سانتریفیوژ رومیزی',
+      });
+      addRealAsset(vinish + 'hot-plate-stirrer.glb', 'real-hotplate', [-0.65, 1.06, -0.22], 0.32, {
+        label: 'هات‌پلیت و همزن مغناطیسی',
+      });
+      addRealAsset(vinish + 'analytical-balance.glb', 'real-analytical-balance', [0.75, 1.06, -0.22], 0.33, {
+        label: 'ترازوی تحلیلی',
+      });
+      addRealAsset(vinish + 'retort-stand.glb', 'real-retort-stand', [1.75, 1.06, -0.22], 0.8, {
+        label: 'پایه و بورت آزمایشگاهی',
+      });
+      addRealAsset(vinish + 'test-tube-rack.glb', 'real-test-tube-rack', [-1.75, 1.06, -0.22], 0.17, {
+        label: 'رک لوله آزمایش',
+      });
+      addRealAsset(vinish + 'eyewash-station.glb', 'real-eyewash-station', [7.05, 0, -0.9], 2.26, {
+        label: 'دوش و چشم‌شوی ایمنی', pickable: false,
+      });
+
       hoodLoader.load(
         'https://tevy.dev/models/fume-hood/v1/lod0.glb',
         (gltf) => {
