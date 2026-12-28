@@ -7,7 +7,7 @@ import { createClient } from '../../lib/supabase/server';
 const value = (formData, key, max = 2000) => String(formData.get(key) || '').trim().slice(0, max);
 
 export async function createCrmContact(formData) {
-  const claims = await requireRole(['sales_manager', 'sales']);
+  const claims = await requireRole(['admin', 'sales_manager', 'sales']);
   const fullName = value(formData, 'fullName', 160);
   if (!fullName) throw new Error('نام مخاطب الزامی است.');
   const supabase = await createClient();
@@ -27,7 +27,7 @@ export async function createCrmContact(formData) {
 }
 
 export async function createCrmOpportunity(formData) {
-  const claims = await requireRole(['sales_manager', 'sales']);
+  const claims = await requireRole(['admin', 'sales_manager', 'sales']);
   const contactId = value(formData, 'contactId', 50);
   const title = value(formData, 'title', 180);
   const rawAmount = value(formData, 'estimatedValue', 40);
@@ -53,18 +53,30 @@ export async function createCrmOpportunity(formData) {
 }
 
 export async function createCrmActivity(formData) {
-  const claims = await requireRole(['sales_manager', 'sales']);
+  const claims = await requireRole(['admin', 'sales_manager', 'sales']);
   const contactId = value(formData, 'contactId', 50);
   const subject = value(formData, 'subject', 180);
   if (!contactId || !subject) throw new Error('مخاطب و عنوان پیگیری الزامی است.');
   const dueRaw = value(formData, 'dueAt', 40);
+  const interactionRaw = value(formData, 'interactionAt', 40);
+  const recurrenceDays = Number(value(formData, 'recurrenceDays', 4) || 0);
+  const status = value(formData, 'status', 20) || 'completed';
+  if (!['completed','pending'].includes(status)) throw new Error('وضعیت ارتباط معتبر نیست.');
+  if (![0,1,3,7,14,30,90].includes(recurrenceDays)) throw new Error('بازه تکرار یادآوری معتبر نیست.');
+  if (recurrenceDays > 0 && !dueRaw) throw new Error('برای یادآوری دوره‌ای باید موعد بعدی تعیین شود.');
   const supabase = await createClient();
   const { error } = await supabase.from('crm_activities').insert({
     contact_id: contactId,
     activity_type: value(formData, 'activityType', 20) || 'call',
     subject,
-    details: value(formData, 'details', 2000) || null,
+    details: value(formData, 'details', 5000) || null,
+    outcome: value(formData, 'outcome', 500) || null,
+    offered_items: value(formData, 'offeredItems', 1000) || null,
+    interaction_at: interactionRaw ? new Date(interactionRaw).toISOString() : (status === 'completed' ? new Date().toISOString() : null),
     due_at: dueRaw ? new Date(dueRaw).toISOString() : null,
+    recurrence_interval_days: recurrenceDays || null,
+    status,
+    completed_at: status === 'completed' ? new Date().toISOString() : null,
     assigned_to: claims.sub,
     created_by: claims.sub,
   });
@@ -73,7 +85,7 @@ export async function createCrmActivity(formData) {
 }
 
 export async function updateCrmContactStage(formData) {
-  await requireRole(['sales_manager', 'sales']);
+  await requireRole(['admin', 'sales_manager', 'sales']);
   const contactId = value(formData, 'contactId', 50);
   const stage = value(formData, 'stage', 30);
   const allowed = ['new', 'contacted', 'qualified', 'customer', 'inactive'];
@@ -85,11 +97,25 @@ export async function updateCrmContactStage(formData) {
 }
 
 export async function completeCrmActivity(formData) {
-  await requireRole(['sales_manager', 'sales']);
+  await requireRole(['admin', 'sales_manager', 'sales']);
   const activityId = value(formData, 'activityId', 50);
   if (!activityId) throw new Error('شناسه پیگیری معتبر نیست.');
   const supabase = await createClient();
-  const { error } = await supabase.from('crm_activities').update({ status: 'completed', completed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', activityId);
+  const { data: current, error: readError } = await supabase.from('crm_activities').select('id,contact_id,opportunity_id,subject,details,outcome,offered_items,recurrence_interval_days,assigned_to').eq('id', activityId).single();
+  if (readError) throw new Error(readError.message);
+  const now = new Date();
+  const { error } = await supabase.from('crm_activities').update({ status: 'completed', completed_at: now.toISOString(), interaction_at: now.toISOString(), updated_at: now.toISOString() }).eq('id', activityId);
+  if (!error && current.recurrence_interval_days) {
+    const nextDue = new Date(now.getTime() + Number(current.recurrence_interval_days) * 86400000);
+    const { error: nextError } = await supabase.from('crm_activities').insert({
+      contact_id: current.contact_id, opportunity_id: current.opportunity_id,
+      activity_type: 'task', subject: 'پیگیری دوره‌ای: ' + current.subject,
+      details: current.details, outcome: current.outcome, offered_items: current.offered_items,
+      due_at: nextDue.toISOString(), recurrence_interval_days: current.recurrence_interval_days,
+      assigned_to: current.assigned_to, created_by: claims.sub, status: 'pending'
+    });
+    if (nextError) throw new Error(nextError.message);
+  }
   if (error) throw new Error(error.message);
   revalidatePath('/sales');
 }
