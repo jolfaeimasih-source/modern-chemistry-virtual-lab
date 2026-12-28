@@ -261,3 +261,23 @@
 .lab-session-controls>button{border:1px solid #38d6bd;border-radius:10px;padding:9px 14px;background:#123d3b;color:#c5fff2;font-size:11px;font-weight:800;cursor:pointer}
 .lab-session-controls>button:disabled{opacity:.55;cursor:wait}
 .lab-session-controls>p{width:100%;margin:0;color:#a8e7d8;font-size:11px}
+
+
+/* First-person professional laboratory scene */
+.lab-first-person{position:relative;width:100%;height:clamp(430px,48vw,650px);min-height:430px;overflow:hidden;border:1px solid #41636a;border-radius:17px;background:#aebfbe;isolation:isolate}
+.lab-first-person-stage{position:absolute;inset:0}
+.lab-first-person-stage canvas{display:block;width:100%;height:100%;outline:none}
+.lab-first-person-crosshair{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:22px;height:22px;border:1px solid #e8fff0aa;border-radius:50%;color:#eafff5;text-shadow:0 1px 5px #071a25;font-size:17px;line-height:19px;text-align:center;pointer-events:none}
+.lab-first-person-gate{position:absolute;inset:0;display:grid;place-items:center;padding:20px;background:linear-gradient(180deg,#06172155,#06172199)}
+.lab-first-person-gate-card{width:min(440px,100%);padding:26px;border:1px solid #b5d8d0aa;border-radius:20px;background:#0a2029ed;box-shadow:0 22px 65px #020b12aa;text-align:center;backdrop-filter:blur(12px)}
+.lab-first-person-kicker{color:#8ce4d1;font-size:10px;font-weight:800;letter-spacing:1.4px}
+.lab-first-person-gate-card h2{margin:12px 0 8px;font-size:22px}
+.lab-first-person-gate-card p{margin:0;color:#c0d3d4;font-size:13px;line-height:1.9}
+.lab-first-person-gate-card button{margin:18px 0 10px;padding:12px 18px;border:1px solid #68d9c2;border-radius:11px;background:#1a776d;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+.lab-first-person-gate-card button:hover{background:#229487}
+.lab-first-person-gate-card small{display:block;color:#9eb8bc;font-size:10px;line-height:1.9}
+.lab-first-person-hud{position:absolute;inset:12px 12px auto 12px;display:flex;flex-wrap:wrap;gap:7px;pointer-events:none}
+.lab-first-person-hud span{padding:6px 10px;border:1px solid #c6e0d788;border-radius:20px;background:#071a25c9;color:#e5f8f2;font-size:10px;backdrop-filter:blur(8px)}
+.lab-first-person-hud .lab-first-person-status{border-color:#5dcbb5;color:#a8f3df}
+.lab-first-person-caption{position:absolute;right:12px;bottom:12px;max-width:min(620px,calc(100% - 24px));padding:7px 11px;border:1px solid #c6e0d766;border-radius:9px;background:#071a25d9;color:#d4e7e5;font-size:10px;line-height:1.7;pointer-events:none}
+@media(max-width:620px){.lab-first-person{height:430px;min-height:430px}.lab-first-person-gate-card{padding:20px}.lab-first-person-gate-card h2{font-size:18px}.lab-first-person-caption{right:8px;bottom:8px}.lab-first-person-hud{inset:8px}}
