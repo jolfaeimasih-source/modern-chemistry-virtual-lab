@@ -10,7 +10,7 @@ const notices = {
   task_completed: 'پردازش محلی با موفقیت انجام شد و نتیجه ذخیره شد.',
   approval_approved: 'نقشه/درخواست تأیید شد. اگر وظیفه متصل در انتظار تأیید بود، به صف اجرا منتقل شد.',
   approval_rejected: 'نقشه/درخواست رد شد و اگر وظیفه متصل منتظر تأیید بود، لغو شد.',
-  invalid: 'درخواست تأیید معتبر نیست.',
+  approval_invalid: 'درخواست تأیید معتبر نیست.',
   review: 'ثبت تصمیم انجام نشد؛ وضعیت درخواست را بررسی و دوباره تلاش کنید.',
   expired: 'مهلت این درخواست تأیید به پایان رسیده است.',
   invalid: 'اطلاعات وظیفه معتبر نیست. عنوان و نوع وظیفه را بررسی کنید.',
@@ -54,7 +54,7 @@ export default async function IntelligencePage({ searchParams }) {
           : params?.approval_rejected === '1'
             ? 'approval_rejected'
             : params?.approval_error
-              ? String(params.approval_error)
+              ? (String(params.approval_error) === 'invalid' ? 'approval_invalid' : String(params.approval_error))
               : '';
   const noticeText = notices[noticeKey];
   const isSuccess = noticeKey === 'task_queued' || noticeKey === 'task_completed';
