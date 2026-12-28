@@ -13,7 +13,7 @@ const stations = [
 ];
 
 export default function LaboratoryEnvironment({ userEmail, role, initialSessionId = null, initialStation = 'bench' }) {
-  const [selected, setSelected] = useState(initialStation);
+  const [selected, setSelected] = useState(initialStation);\n  const [activeEnvironment, setActiveEnvironment] = useState(null);
   const [sessionId, setSessionId] = useState(initialSessionId);
   const [sessionBusy, setSessionBusy] = useState(false);
   const [sessionMessage, setSessionMessage] = useState('');
@@ -85,7 +85,7 @@ export default function LaboratoryEnvironment({ userEmail, role, initialSessionI
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'پاسخی از موتور هوش مرکزی دریافت نشد.');
-      if (payload.environment?.stationKey) setSelected(payload.environment.stationKey);
+      if (payload.environment?.stationKey) {\n        setSelected(payload.environment.stationKey);\n        setActiveEnvironment(payload.environment);\n      }
       setMessages([...next, { role: 'assistant', content: payload.answer }]);
     } catch (err) {
       setError(err.message || 'ارتباط با راهنمای محلی برقرار نشد.');
@@ -107,12 +107,12 @@ export default function LaboratoryEnvironment({ userEmail, role, initialSessionI
       <div className="immersive-lab-layout">
         <section className="lab-scene-column">
           <div className="lab-scene lab-scene-webgl">
-            <Lab3DScene onSelectStation={setSelected} />
+            <Lab3DScene onSelectStation={setSelected} environment={activeEnvironment} />
             <div className="lab-3d-station-picker" aria-label="انتخاب ایستگاه آزمایشگاه">
               {stations.map((station) => <button key={station.id} type="button" className={selected === station.id ? 'is-selected' : ''} onClick={() => setSelected(station.id)}>{station.icon} {station.title}</button>)}
             </div>
           </div>
-          <div className="lab-station-detail"><div className="lab-station-icon">{active.icon}</div><div className="lab-station-copy"><span className="eyebrow">ایستگاه انتخاب‌شده</span><h2>{active.title}</h2><p>{active.detail}</p></div><a className="lab-primary-button" href={activeHref}>{activeAction} ←</a></div>
+          <div className="lab-station-detail"><div className="lab-station-icon">{active.icon}</div><div className="lab-station-copy"><span className="eyebrow">{activeEnvironment ? 'محیط پیشنهادی هوشمند' : 'ایستگاه انتخاب‌شده'}</span><h2>{activeEnvironment?.title || active.title}</h2><p>{activeEnvironment ? 'تجهیزات پیشنهادی: ' + activeEnvironment.equipment.join('، ') + ' — ' + activeEnvironment.safety : active.detail}</p></div><a className="lab-primary-button" href={activeHref}>{activeAction} ←</a></div>
           <div className="lab-session-controls">
             <div><span className={sessionId ? 'lab-live-dot' : 'lab-session-idle-dot'} /> <strong>{sessionId ? 'جلسه فعال است' : 'جلسه‌ای فعال نیست'}</strong><small>{sessionId ? 'سوابق این نشست به حساب کاربری شما متصل است.' : 'برای ثبت حضور در محیط سه‌بعدی، جلسه را آغاز کنید.'}</small></div>
             {sessionId ? <button type="button" onClick={endSession} disabled={sessionBusy}>{sessionBusy ? 'در حال ثبت…' : 'پایان جلسه'}</button> : <button type="button" onClick={beginSession} disabled={sessionBusy}>{sessionBusy ? 'در حال ثبت…' : 'شروع جلسه آزمایش'}</button>}
