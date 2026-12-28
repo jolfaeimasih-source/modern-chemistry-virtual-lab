@@ -37,7 +37,15 @@ begin
     update public.ai_approvals
     set status = 'expired', reviewed_by = actor, reviewed_at = now()
     where id = approval_row.id;
-    raise exception using errcode = '22023', message = 'Approval request has expired';
+    insert into public.ai_audit_logs(
+      actor_type, actor_user_id, action, entity_type, entity_id, outcome, summary
+    ) values (
+      'user', actor, 'ai_approval_expired', 'ai_approval', approval_row.id::text, 'blocked',
+      'Administrator attempted to review an expired AI approval'
+    );
+    return query select approval_row.id, 'expired'::text, approval_row.task_id,
+      (select status from public.ai_tasks where id = approval_row.task_id);
+    return;
   end if;
 
   update public.ai_approvals
