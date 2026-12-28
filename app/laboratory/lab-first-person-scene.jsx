@@ -682,6 +682,9 @@ export default function Lab3DScene({ onSelectStation, environment = null }) {
 
       return () => {
         disposed = true;
+        sceneRef.current = null;
+        interactablesRef.current = null;
+        adaptiveGroupRef.current = null;
         renderer?.setAnimationLoop(null);
         controls?.unlock();
         resizeObserver?.disconnect();
