@@ -59,11 +59,13 @@ export async function startExperimentRun(formData) {
   const mode = read(formData,'executionMode',20);
   if (!uuid(projectId) || !uuid(protocolId) || !['simulated','physical'].includes(mode)) throw new Error('اطلاعات اجرای آزمایش معتبر نیست.');
   const supabase = await createClient();
-  const { data: protocol } = await supabase.from('experiment_protocols').select('id,title,project_id')
-    .eq('id',protocolId).eq('project_id',projectId).maybeSingle();
-  if (!protocol) throw new Error('پروتکل پروژه یافت نشد یا دسترسی ندارید.');
+  const [{ data: protocol }, { data: project }] = await Promise.all([
+    supabase.from('experiment_protocols').select('id,project_id').eq('id',protocolId).eq('project_id',projectId).maybeSingle(),
+    supabase.from('research_projects').select('id,title').eq('id',projectId).maybeSingle(),
+  ]);
+  if (!protocol || !project) throw new Error('پروتکل یا پروژه یافت نشد یا دسترسی ندارید.');
   const { error } = await supabase.from('experiment_runs').insert({
-    project_id: projectId, protocol_id: protocolId, title: protocol.title,
+    project_id: projectId, protocol_id: protocolId, title: project.title,
     execution_mode: mode, status: mode === 'simulated' ? 'running' : 'queued',
     started_at: mode === 'simulated' ? new Date().toISOString() : null,
     created_by: claims.sub, input_data: { initiated_from: 'experiment_studio' },
