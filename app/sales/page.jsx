@@ -14,7 +14,7 @@ export default async function SalesWorkspacePage() {
   const [contactsResult, opportunitiesResult, activitiesResult] = await Promise.all([
     supabase.from('crm_contacts').select('id,full_name,company_name,phone,email,contact_type,lifecycle_stage,created_at').order('updated_at', { ascending: false }).limit(50),
     supabase.from('crm_opportunities').select('id,title,stage,estimated_value,currency,probability,expected_close_on,crm_contacts(full_name,company_name)').order('updated_at', { ascending: false }).limit(30),
-    supabase.from('crm_activities').select('id,subject,activity_type,status,due_at,interaction_at,details,outcome,offered_items,recurrence_interval_days,crm_contacts(full_name)').order('created_at', { ascending: false }).limit(100),
+    supabase.from('crm_activities').select('id,contact_id,subject,activity_type,status,due_at,interaction_at,details,outcome,offered_items,recurrence_interval_days,crm_contacts(full_name)').order('created_at', { ascending: false }).limit(100),
   ]);
   const contacts = contactsResult.data ?? [];
   const opportunities = opportunitiesResult.data ?? [];
