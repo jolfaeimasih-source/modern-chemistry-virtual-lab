@@ -33,6 +33,13 @@ test('منحنی شامل نقطه آغاز و انتهای واقعی دامن�
   assert.equal(curve.at(-1).addedBaseVolumeMl, 50);
 });
 
+test('جرم نظری NaOH برای تهیه محلول از غلظت و حجم نهایی محاسبه می‌شود', async () => {
+  const { calculateNaOHPreparationMass } = await import('../lib/chemistry/strong-acid-base-titration.mjs');
+  assert.ok(Math.abs(calculateNaOHPreparationMass({ concentrationMolL: 0.1, finalVolumeMl: 100 }) - 0.4) < 1e-12);
+  assert.ok(Math.abs(calculateNaOHPreparationMass({ concentrationMolL: 0.1, finalVolumeMl: 100, purityFraction: 0.8 }) - 0.5) < 1e-12);
+  assert.throws(() => calculateNaOHPreparationMass({ concentrationMolL: 0.1, finalVolumeMl: 100, purityFraction: 0 }), RangeError);
+});
+
 test('ورودی فیزیکی نامعتبر رد می‌شود', () => {
   assert.throws(() => calculateStrongAcidBaseTitration({ ...base, addedBaseVolumeMl: -1 }), RangeError);
   assert.throws(() => calculateStrongAcidBaseTitration({ ...base, acidConcentration: 0 }), RangeError);
