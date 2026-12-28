@@ -13,6 +13,8 @@ export async function startVirtualLabSession(stationKey) {
   if (!allowedRoles.includes(role)) throw new Error('نقش حساب شما مجوز ورود به آزمایشگاه مجازی را ندارد.');
   if (!allowedStations.includes(stationKey)) throw new Error('ایستگاه انتخاب‌شده معتبر نیست.');
   const supabase = await createClient();
+  const { data: activeSession } = await supabase.from('virtual_lab_sessions').select('id').eq('user_id', claims.sub).eq('status', 'active').order('started_at', { ascending: false }).limit(1).maybeSingle();
+  if (activeSession?.id) return { id: activeSession.id, resumed: true };
   const { data, error } = await supabase.from('virtual_lab_sessions').insert({
     user_id: claims.sub,
     role_key: role,
