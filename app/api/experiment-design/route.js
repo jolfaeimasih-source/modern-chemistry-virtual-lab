@@ -5,15 +5,11 @@ import { createClient } from '../../../lib/supabase/server';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const allowedRoles = ['sales','billing_manager','owner','org_admin','lab_manager','researcher','teacher','student','staff','viewer'];
 
 export async function POST(request) {
   let claims;
   try { claims = await requireUser(); }
   catch { return NextResponse.json({error:'ابتدا وارد حساب کاربری شوید.'},{status:401}); }
-  if (!allowedRoles.includes(claims.app_metadata?.role)) {
-    return NextResponse.json({error:'نقش حساب شما مجوز استفاده از این بخش را ندارد.'},{status:403});
-  }
   let body;
   try { body = await request.json(); } catch { return NextResponse.json({error:'درخواست معتبر نیست.'},{status:400}); }
   const projectId = typeof body?.projectId==='string' ? body.projectId : '';
@@ -36,7 +32,7 @@ export async function POST(request) {
   }
   const model = process.env.LOCAL_AI_MODEL || 'qwen3.5-4b-local';
   const system = [
-    'تو دستیار علمی و طراح آزمایش مدرن شیمی هستی. فارسی پاسخ بده.',
+    'تو دستیار علمی و طراح آزمایش مدرن شیمی هستی. فارسی پاسخ بده. نقش کاربر: '+String(claims.app_metadata?.role || 'member'),
     'هدف، نیازها و محدودیت‌های کاربر را روشن کن و اگر داده کافی نیست، سؤال‌های کوتاه و مشخص بپرس؛ عجله نکن که فرمول یا دستور نهایی بدهی.',
     'برای طراحی محصول، کارکرد مواد اولیه را توضیح بده و گزینه‌ها را فقط در حدی پیشنهاد کن که از نظر ایمنی و دانش معتبر قابل دفاع باشند.',
     'روش تولیدشده را همیشه پیش‌نویس هوش مصنوعی و نیازمند راستی‌آزمایی معرفی کن؛ هرگز آن را استاندارد، تأییدشده، ایمن یا آماده عرضه به بازار اعلام نکن.',
