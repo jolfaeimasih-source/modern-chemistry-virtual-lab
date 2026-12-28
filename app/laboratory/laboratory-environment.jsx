@@ -18,7 +18,7 @@ export default function LaboratoryEnvironment({ userEmail, role, initialSessionI
   const [sessionBusy, setSessionBusy] = useState(false);
   const [sessionMessage, setSessionMessage] = useState('');
   const [question, setQuestion] = useState('');
-  const [messages, setMessages] = useState([{ role: 'assistant', content: 'سلام! من راهنمای هوشمند آزمایشگاه مدرن شیمی هستم. یک ایستگاه را انتخاب کنید یا درباره مفاهیم، تجهیزات و ایمنی آزمایشگاه سؤال بپرسید.' }]);
+  const [messages, setMessages] = useState([{ role: 'assistant', content: 'سلام! من راهنمای هوشمند آزمایشگاه مدرن شیمی هستم. بگویید در چه حوزه‌ای هستید و چه آزمایشی می‌خواهید انجام دهید تا محیط مناسب پیشنهاد شود.' }]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const active = useMemo(() => stations.find((station) => station.id === selected) ?? stations[0], [selected]);
@@ -85,7 +85,7 @@ export default function LaboratoryEnvironment({ userEmail, role, initialSessionI
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'پاسخی از موتور هوش مرکزی دریافت نشد.');
-      setMessages([...next, { role: 'assistant', content: payload.answer }]);
+      if (payload.environment?.stationKey) setSelected(payload.environment.stationKey);\n      setMessages([...next, { role: 'assistant', content: payload.answer }]);
     } catch (err) {
       setError(err.message || 'ارتباط با راهنمای محلی برقرار نشد.');
     } finally {
@@ -100,7 +100,7 @@ export default function LaboratoryEnvironment({ userEmail, role, initialSessionI
         <div className="immersive-user"><span className="lab-live-dot" /> آزمایشگاه تعاملی <span className="immersive-user-email">{userEmail}</span></div>
       </header>
       <section className="immersive-lab-heading">
-        <div><span className="eyebrow">MODERN SHIMI · VIRTUAL CAMPUS</span><h1>آزمایشگاه مجازی شما</h1><p>فضای تحقیق و توسعه، تعامل با تجهیزات و اجرای شبیه‌سازی‌های علمی</p></div>
+        <div><span className="eyebrow">MODERN SHIMI · ADAPTIVE LAB</span><h1>آزمایشگاه مجازی شما</h1><p>محیط آزمایشگاهی متناسب با نقش، هدف و آزمایش موردنیاز شما</p></div>
         <span className="lab-model-badge">راهنمای مرکزی · محلی</span>
       </section>
       <div className="immersive-lab-layout">
@@ -121,10 +121,10 @@ export default function LaboratoryEnvironment({ userEmail, role, initialSessionI
         </section>
         <aside className="lab-guide-panel">
           <div className="lab-guide-heading"><div className="lab-guide-avatar">✧</div><div><strong>راهنمای هوشمند مرکزی</strong><small><span className="lab-live-dot" /> متصل به موتور محلی در صورت فعال بودن Ollama</small></div></div>
-          <div className="lab-guide-context">ایستگاه فعلی: <strong>{active.title}</strong></div>
+          <div className="lab-guide-context">محیط انتخابی فعلی: <strong>{active.title}</strong></div>
           <div className="lab-guide-messages" aria-live="polite">{messages.map((message, index) => <div key={index} className={`lab-guide-message ${message.role === 'user' ? 'from-user' : 'from-guide'}`}>{message.content}</div>)}{busy && <div className="lab-guide-message from-guide">در حال بررسی پرسش شما…</div>}</div>
           {error && <p className="lab-guide-error">{error}</p>}
-          <form className="lab-guide-form" onSubmit={askGuide}><textarea value={question} onChange={(event) => setQuestion(event.target.value)} rows={2} maxLength={2000} placeholder="مثلاً این دستگاه چه کاربردی دارد؟" /><button type="submit" disabled={busy || !question.trim()}>{busy ? '…' : 'ارسال پرسش'}</button></form>
+          <form className="lab-guide-form" onSubmit={askGuide}><textarea value={question} onChange={(event) => setQuestion(event.target.value)} rows={2} maxLength={2000} placeholder="مثلاً می‌خواهم سختی آب را با روش تیتراسیون تعیین کنم؛ محیط مناسب را آماده کن." /><button type="submit" disabled={busy || !question.trim()}>{busy ? '…' : 'ارسال پرسش'}</button></form>
           <p className="lab-guide-footnote">پاسخ‌گویی هوشمند از طریق سرویس محلی انجام می‌شود؛ اگر Ollama روی همین دستگاه فعال نباشد، پیام خطای اتصال نمایش داده می‌شود. راهنما جایگزین دستورالعمل ایمنی و نظارت مسئول آزمایشگاه نیست.</p>
         </aside>
       </div>
