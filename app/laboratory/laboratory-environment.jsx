@@ -13,7 +13,8 @@ const stations = [
 ];
 
 export default function LaboratoryEnvironment({ userEmail, role, initialSessionId = null, initialStation = 'bench' }) {
-  const [selected, setSelected] = useState(initialStation);\n  const [activeEnvironment, setActiveEnvironment] = useState(null);
+  const [selected, setSelected] = useState(initialStation);
+  const [activeEnvironment, setActiveEnvironment] = useState(null);
   const [sessionId, setSessionId] = useState(initialSessionId);
   const [sessionBusy, setSessionBusy] = useState(false);
   const [sessionMessage, setSessionMessage] = useState('');
@@ -85,7 +86,10 @@ export default function LaboratoryEnvironment({ userEmail, role, initialSessionI
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'پاسخی از موتور هوش مرکزی دریافت نشد.');
-      if (payload.environment?.stationKey) {\n        setSelected(payload.environment.stationKey);\n        setActiveEnvironment(payload.environment);\n      }
+      if (payload.environment?.stationKey) {
+        setSelected(payload.environment.stationKey);
+        setActiveEnvironment(payload.environment);
+      }
       setMessages([...next, { role: 'assistant', content: payload.answer }]);
     } catch (err) {
       setError(err.message || 'ارتباط با راهنمای محلی برقرار نشد.');
