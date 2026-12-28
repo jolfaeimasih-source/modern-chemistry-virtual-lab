@@ -48,6 +48,7 @@ export default function TitrationLab({ recentRuns }) {
   const [sampleTransferred, setSampleTransferred] = useState(false);
   const [sampleMixed, setSampleMixed] = useState(false);
   const [weighingNote, setWeighingNote] = useState('جرم نظری NaOH پس از تعامل با ترازو نمایش داده می‌شود.');
+  const [reagentPrepared, setReagentPrepared] = useState(false);
   const titrationSceneEnvironment = useMemo(() => ({
     id: 'strong-acid-base-titration',
     title: 'ایستگاه تیتراسیون اسید و باز',
@@ -62,10 +63,17 @@ export default function TitrationLab({ recentRuns }) {
 
   function changeParameter(key, value) {
     setParameters((previous) => ({ ...previous, [key]: Number(value) }));
-    if (key === 'baseConcentration') setWeighingNote('جرم نظری NaOH پس از تعامل با ترازو نمایش داده می‌شود.');
+    if (key === 'baseConcentration') {
+      setWeighingNote('جرم نظری NaOH پس از تعامل با ترازو نمایش داده می‌شود.');
+      setReagentPrepared(false);
+    }
   }
 
   async function begin() {
+    if (!reagentPrepared) {
+      setSceneInteractionMessage('ابتدا با ترازوی تحلیلی جرم نظری NaOH را محاسبه و مرحله آماده‌سازی تیترکننده را تکمیل کنید.');
+      return;
+    }
     setError(''); setNotice('');
     const first = calculateStrongAcidBaseTitration({ ...parameters, addedBaseVolumeMl: 0 });
     setBusy(true); busyRef.current = true;
@@ -118,6 +126,7 @@ export default function TitrationLab({ recentRuns }) {
     if (equipment.includes('ترازو')) {
       const theoreticalMass = calculateNaOHPreparationMass({ concentrationMolL: parameters.baseConcentration, finalVolumeMl: 100 });
       setWeighingNote(`برای تهیه ۱۰۰ میلی‌لیتر NaOH با غلظت ${fmt(parameters.baseConcentration, 3)} مولار، جرم نظری NaOH خالص ${fmt(theoreticalMass, 3)} گرم است. این مقدار محاسباتی است و اصلاح خلوص/جذب رطوبت را شامل نمی‌شود.`);
+      setReagentPrepared(true);
       setSceneInteractionMessage('ترازو: جرم نظری ماده برای تهیه محلول تیترکننده محاسبه شد.');
       return true;
     }
@@ -198,7 +207,7 @@ export default function TitrationLab({ recentRuns }) {
       </div>
       <div className="lab-reagent-summary"><span>بورت: NaOH با غلظت {fmt(parameters.baseConcentration, 3)} mol/L</span><strong>حجم نظری هم‌ارزی: {fmt(equivalenceVolumeMl)} mL</strong></div>
       <div className="lab-actions">
-        {!run && <button className="lab-primary-button" onClick={begin} disabled={busy}>شروع آزمایش</button>}
+        {!run && <button className="lab-primary-button" onClick={begin} disabled={busy || !reagentPrepared}>شروع آزمایش</button>}
         {run && <><button className="lab-primary-button" onClick={addStep} disabled={busy || run.status === 'completed' || !sampleTransferred || !sampleMixed}>افزودن {fmt(parameters.stepVolumeMl)} mL</button>
           {!running && run.status !== 'completed' && <button className="lab-secondary-button" onClick={() => setRunning(true)} disabled={busy || !sampleTransferred || !sampleMixed}>ادامه خودکار</button>}
           {running && <button className="lab-secondary-button" onClick={() => { setRunning(false); void setRunStatus('paused'); }} disabled={busy}>توقف موقت</button>}
