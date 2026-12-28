@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Lab3DScene from './lab-3d-scene';
 
 const stations = [
   { id: 'bench', icon: '⚗️', title: 'میز آزمایش شیمی', subtitle: 'محیط اجرای شبیه‌سازی‌ها', detail: 'از این میز برای انتخاب آزمایش‌های آموزشی، مشاهده مراحل و بررسی نتایج شبیه‌سازی استفاده کنید.', action: 'مشاهده آزمایش‌ها', href: '/student/virtual-lab' },
@@ -17,6 +18,21 @@ export default function LaboratoryEnvironment({ userEmail, role }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const active = useMemo(() => stations.find((station) => station.id === selected) ?? stations[0], [selected]);
+  const roleLinks = {
+    admin: '/dashboard', sales_manager: '/dashboard', sales: '/sales',
+    billing_manager: '/finance', owner: '/organizations', org_admin: '/organizations',
+    lab_manager: '/lab-management', researcher: '/research', teacher: '/teacher',
+    student: '/student/virtual-lab', staff: '/staff/operations', viewer: '/reports'
+  };
+  const activeHref = selected === 'shelf' || selected === 'hood' ? '/chemical-bank' :
+    selected === 'class' ? (roleLinks[role] || '/organizations') :
+    selected === 'instruments' ? (roleLinks[role] || '/chemical-bank') :
+    (role === 'student' ? '/student/virtual-lab' : roleLinks[role] || '/chemical-bank');
+  const activeAction = selected === 'class' ? 'ورود به کارتابل نقش' :
+    selected === 'instruments' ? 'مشاهده منابع مرتبط' :
+    selected === 'shelf' ? 'ورود به بانک مواد' :
+    selected === 'hood' ? 'مرور اطلاعات ایمنی' : 'ورود به فضای آزمایش';
+
 
   async function askGuide(event) {
     event.preventDefault();
@@ -55,19 +71,13 @@ export default function LaboratoryEnvironment({ userEmail, role }) {
       </section>
       <div className="immersive-lab-layout">
         <section className="lab-scene-column">
-          <div className="lab-scene" aria-label="نمای سه‌بعدی تعاملی آزمایشگاه">
-            <div className="lab-scene-ceiling-light" />
-            <div className="lab-scene-backwall"><div className="lab-window"><span /><span /><span /></div><div className="lab-wall-sign">MODERN SHIMI LAB <small>LEARN · EXPLORE · DISCOVER</small></div><div className="lab-wall-shelf"><i /><i /><i /><i /><i /></div></div>
-            <div className="lab-scene-sidewall" />
-            <div className="lab-scene-floor"><span className="lab-floor-grid" /></div>
-            <button className={`lab-object lab-object-bench ${selected === 'bench' ? 'is-selected' : ''}`} onClick={() => setSelected('bench')} aria-label="میز آزمایش"><span className="lab-object-top" /><span className="lab-object-body" /><span className="lab-flask flask-one">⚗</span><span className="lab-flask flask-two">🧪</span><b>میز آزمایش</b></button>
-            <button className={`lab-object lab-object-shelf ${selected === 'shelf' ? 'is-selected' : ''}`} onClick={() => setSelected('shelf')} aria-label="قفسه مواد"><span className="lab-shelf-frame"><i>🧪</i><i>⚗</i><i>🧴</i><i>🧪</i></span><b>مواد شیمیایی</b></button>
-            <button className={`lab-object lab-object-hood ${selected === 'hood' ? 'is-selected' : ''}`} onClick={() => setSelected('hood')} aria-label="هود ایمنی"><span className="lab-hood-frame"><i /><i /><i /></span><b>هود ایمنی</b></button>
-            <button className={`lab-object lab-object-instruments ${selected === 'instruments' ? 'is-selected' : ''}`} onClick={() => setSelected('instruments')} aria-label="دستگاه‌های آنالیز"><span className="lab-instrument">◫<small>pH · UV</small></span><b>آنالیز</b></button>
-            <button className={`lab-object lab-object-class ${selected === 'class' ? 'is-selected' : ''}`} onClick={() => setSelected('class')} aria-label="کلاس و پروژه"><span className="lab-class-icon">▤</span><b>کلاس و پروژه</b></button>
-            <div className="lab-scene-caption"><span className="lab-live-dot" /> برای انتخاب هر بخش روی آن کلیک کنید</div>
+          <div className="lab-scene lab-scene-webgl">
+            <Lab3DScene />
+            <div className="lab-3d-station-picker" aria-label="انتخاب ایستگاه آزمایشگاه">
+              {stations.map((station) => <button key={station.id} type="button" className={selected === station.id ? 'is-selected' : ''} onClick={() => setSelected(station.id)}>{station.icon} {station.title}</button>)}
+            </div>
           </div>
-          <div className="lab-station-detail"><div className="lab-station-icon">{active.icon}</div><div className="lab-station-copy"><span className="eyebrow">ایستگاه انتخاب‌شده</span><h2>{active.title}</h2><p>{active.detail}</p></div><a className="lab-primary-button" href={active.href}>{active.action} ←</a></div>
+          <div className="lab-station-detail"><div className="lab-station-icon">{active.icon}</div><div className="lab-station-copy"><span className="eyebrow">ایستگاه انتخاب‌شده</span><h2>{active.title}</h2><p>{active.detail}</p></div><a className="lab-primary-button" href={activeHref}>{activeAction} ←</a></div>
           <div className="lab-station-shortcuts">{stations.map((station) => <button key={station.id} className={selected === station.id ? 'is-active' : ''} onClick={() => setSelected(station.id)}><span>{station.icon}</span>{station.title}</button>)}</div>
         </section>
         <aside className="lab-guide-panel">
