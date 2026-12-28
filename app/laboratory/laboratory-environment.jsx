@@ -85,7 +85,8 @@ export default function LaboratoryEnvironment({ userEmail, role, initialSessionI
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'پاسخی از موتور هوش مرکزی دریافت نشد.');
-      if (payload.environment?.stationKey) setSelected(payload.environment.stationKey);\n      setMessages([...next, { role: 'assistant', content: payload.answer }]);
+      if (payload.environment?.stationKey) setSelected(payload.environment.stationKey);
+      setMessages([...next, { role: 'assistant', content: payload.answer }]);
     } catch (err) {
       setError(err.message || 'ارتباط با راهنمای محلی برقرار نشد.');
     } finally {
