@@ -108,8 +108,8 @@ export default async function RoleWorkspacePage() {
       <section className="welcome-card" style={{ marginTop: 24 }}>
         <h2>آزمایشگاه مجازی</h2>
         <p>محیط آزمایشگاهی مستقل از کارتابل شغلی است و دسترسی آن بر اساس مجوزهای جداگانه کنترل می‌شود.</p>
-        {['admin','sales_manager','sales'].includes(role)
-          ? <p>این نقش به محیط اصلی آزمایشگاه مجازی دسترسی مستقیم ندارد.</p>
+        {['admin','sales_manager'].includes(role)
+          ? <p>نقش مدیر کل و مدیر فروش به محیط اصلی آزمایشگاه مجازی دسترسی مستقیم ندارند.</p>
           : <Link className="submit" href="/laboratory">ورود به محیط آزمایشگاه مجازی</Link>}
       </section>
     </main>
