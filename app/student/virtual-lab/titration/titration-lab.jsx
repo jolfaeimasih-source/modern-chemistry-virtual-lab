@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Lab3DScene from '../../../laboratory/lab-first-person-scene';
-import { calculateStrongAcidBaseTitration } from '../../../../lib/chemistry/strong-acid-base-titration.mjs';
+import { calculateNaOHPreparationMass, calculateStrongAcidBaseTitration } from '../../../../lib/chemistry/strong-acid-base-titration.mjs';
 import { createTitrationRun, updateTitrationRun } from './actions';
 
 const initialParameters = { acidConcentration: 0.1, acidVolumeMl: 25, baseConcentration: 0.1, stepVolumeMl: 0.5 };
@@ -62,6 +62,7 @@ export default function TitrationLab({ recentRuns }) {
 
   function changeParameter(key, value) {
     setParameters((previous) => ({ ...previous, [key]: Number(value) }));
+    if (key === 'baseConcentration') setWeighingNote('جرم نظری NaOH پس از تعامل با ترازو نمایش داده می‌شود.');
   }
 
   async function begin() {
@@ -98,7 +99,7 @@ export default function TitrationLab({ recentRuns }) {
   function handleEquipmentInteract({ label }) {
     const equipment = String(label || '').toLocaleLowerCase('fa');
     if (equipment.includes('ترازو')) {
-      const theoreticalMass = parameters.baseConcentration * 0.1 * 40;
+      const theoreticalMass = calculateNaOHPreparationMass({ concentrationMolL: parameters.baseConcentration, finalVolumeMl: 100 });
       setWeighingNote(`برای تهیه ۱۰۰ میلی‌لیتر NaOH با غلظت ${fmt(parameters.baseConcentration, 3)} مولار، جرم نظری NaOH خالص ${fmt(theoreticalMass, 3)} گرم است. این مقدار محاسباتی است و اصلاح خلوص/جذب رطوبت را شامل نمی‌شود.`);
       setSceneInteractionMessage('ترازو: جرم نظری ماده برای تهیه محلول تیترکننده محاسبه شد.');
       return true;
@@ -173,9 +174,9 @@ export default function TitrationLab({ recentRuns }) {
       <div className="lab-actions">
         {!run && <button className="lab-primary-button" onClick={begin} disabled={busy}>شروع آزمایش</button>}
         {run && <><button className="lab-primary-button" onClick={addStep} disabled={busy || run.status === 'completed' || !sampleTransferred || !sampleMixed}>افزودن {fmt(parameters.stepVolumeMl)} mL</button>
-          {!running && run.status !== 'completed' && <button className="lab-secondary-button" onClick={() => setRunning(true)} disabled={busy}>ادامه خودکار</button>}
+          {!running && run.status !== 'completed' && <button className="lab-secondary-button" onClick={() => setRunning(true)} disabled={busy || !sampleTransferred || !sampleMixed}>ادامه خودکار</button>}
           {running && <button className="lab-secondary-button" onClick={() => { setRunning(false); void setRunStatus('paused'); }} disabled={busy}>توقف موقت</button>}
-          {run.status === 'paused' && !running && <button className="lab-secondary-button" onClick={() => { void setRunStatus('in_progress').then(() => setRunning(true)); }} disabled={busy}>ازسرگیری</button>}
+          {run.status === 'paused' && !running && <button className="lab-secondary-button" onClick={() => { void setRunStatus('in_progress').then(() => setRunning(true)); }} disabled={busy || !sampleTransferred || !sampleMixed}>ازسرگیری</button>}
           {run.status !== 'completed' && <button className="lab-secondary-button" onClick={() => void setRunStatus('completed')} disabled={busy}>پایان و ثبت گزارش</button>}
           <button className="lab-text-button" onClick={() => { setRun(null); setObservations([]); setRunning(false); setSampleTransferred(false); setSampleMixed(false); setNotice('آماده اجرای تازه؛ اجرای قبلی در سوابق باقی می‌ماند.'); setError(''); setSceneInteractionMessage('برای شروع، آزمایش را آغاز کنید؛ سپس نمونه را با پیپت منتقل و با همزن یکنواخت کنید.'); }}>شروع مجدد</button>
         </>}
