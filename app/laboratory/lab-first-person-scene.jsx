@@ -267,6 +267,12 @@ export default function Lab3DScene({ onSelectStation }) {
   const mountRef = useRef(null);
   const callbackRef = useRef(onSelectStation);
   const [locked, setLocked] = useState(false);
+  const [mobileActive, setMobileActive] = useState(false);
+  const [touchDevice, setTouchDevice] = useState(false);
+  const [stick, setStick] = useState({ x: 0, y: 0 });
+  const touchMoveRef = useRef({ x: 0, y: 0 });
+  const mobileActiveRef = useRef(false);
+  const interactRef = useRef(null);
   const [message, setMessage] = useState('برای ورود به آزمایشگاه، دکمه شروع را بزنید.');
   const [heldLabel, setHeldLabel] = useState('');
   const [targetLabel, setTargetLabel] = useState('');
@@ -284,6 +290,9 @@ export default function Lab3DScene({ onSelectStation }) {
     let frameTime = 0;
     let disposed = false;
     const keys = new Set();
+    const touchMove = touchMoveRef.current;
+    const look = { id: null, x: 0, y: 0 };
+    setTouchDevice(('ontouchstart' in window) || navigator.maxTouchPoints > 0);
     const heldItems = { current: null };
     const previousMaterials = new Map();
     const raycaster = new THREE.Raycaster();
@@ -360,7 +369,7 @@ export default function Lab3DScene({ onSelectStation }) {
       controls.pointerSpeed = 0.8;
       controls.minPolarAngle = 0.25;
       controls.maxPolarAngle = Math.PI - 0.25;
-      controls.addEventListener('lock', () => { setLocked(true); setMessage('حرکت: W A S D · نگاه: موس · تعامل: E · خروج: Esc'); });
+      controls.addEventListener('lock', () => { setLocked(true); mobileActiveRef.current = false; setMobileActive(false); setMessage('حرکت: W A S D · نگاه: موس · تعامل: E · خروج: Esc'); });
       controls.addEventListener('unlock', () => setLocked(false));
 
       const selectTarget = () => {
@@ -421,6 +430,7 @@ export default function Lab3DScene({ onSelectStation }) {
         }
       };
 
+      interactRef.current = interact;
       const onKeyDown = (event) => {
         if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) {
           keys.add(event.code);
@@ -435,16 +445,33 @@ export default function Lab3DScene({ onSelectStation }) {
       window.addEventListener('keydown', onKeyDown);
       window.addEventListener('keyup', onKeyUp);
       renderer.domElement.addEventListener('click', onCanvasClick);
+      const lookStart = (event) => {
+        if (!mobileActiveRef.current || event.pointerType !== 'touch') return;
+        look.id = event.pointerId; look.x = event.clientX; look.y = event.clientY;
+      };
+      const lookMove = (event) => {
+        if (!mobileActiveRef.current || look.id !== event.pointerId) return;
+        const dx = event.clientX - look.x; const dy = event.clientY - look.y;
+        look.x = event.clientX; look.y = event.clientY;
+        camera.rotation.order = 'YXZ';
+        camera.rotation.y -= dx * 0.004;
+        camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - dy * 0.004, -1.2, 1.2);
+      };
+      const lookEnd = (event) => { if (look.id === event.pointerId) look.id = null; };
+      renderer.domElement.addEventListener('pointerdown', lookStart);
+      renderer.domElement.addEventListener('pointermove', lookMove);
+      renderer.domElement.addEventListener('pointerup', lookEnd);
+      renderer.domElement.addEventListener('pointercancel', lookEnd);
 
       const update = (time) => {
         if (disposed) return;
         const delta = Math.min((time - frameTime) / 1000 || 0, 0.04);
         frameTime = time;
-        if (controls.isLocked) {
+        if (controls.isLocked || mobileActiveRef.current) {
           const speed = (keys.has('ShiftLeft') ? 3.4 : 2.25) * delta;
           const before = camera.position.clone();
-          const forwardMove = Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown'));
-          const sideMove = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
+          const forwardMove = Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown')) + touchMove.y;
+          const sideMove = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft')) + touchMove.x;
           if (forwardMove) controls.moveForward(forwardMove * speed);
           if (sideMove) controls.moveRight(sideMove * speed);
           camera.position.x = THREE.MathUtils.clamp(camera.position.x, -7.35, 7.35);
@@ -497,6 +524,10 @@ export default function Lab3DScene({ onSelectStation }) {
         window.removeEventListener('keydown', onKeyDown);
         window.removeEventListener('keyup', onKeyUp);
         renderer?.domElement.removeEventListener('click', onCanvasClick);
+        renderer?.domElement.removeEventListener('pointerdown', lookStart);
+        renderer?.domElement.removeEventListener('pointermove', lookMove);
+        renderer?.domElement.removeEventListener('pointerup', lookEnd);
+        renderer?.domElement.removeEventListener('pointercancel', lookEnd);
         scene.traverse((object) => {
           object.geometry?.dispose?.();
           if (Array.isArray(object.material)) object.material.forEach((entry) => entry.dispose?.());
@@ -519,6 +550,25 @@ export default function Lab3DScene({ onSelectStation }) {
     }
   }, []);
 
+  function startMobile() {
+    mobileActiveRef.current = true;
+    setMobileActive(true);
+    setMessage('با دسته سمت چپ حرکت کنید؛ برای چرخاندن دید، روی تصویر انگشت بکشید.');
+  }
+  function updateStick(event) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const dx = event.clientX - rect.left - rect.width / 2;
+    const dy = event.clientY - rect.top - rect.height / 2;
+    const length = Math.max(1, Math.hypot(dx, dy));
+    const scale = Math.min(1, 38 / length);
+    const x = dx * scale; const y = dy * scale;
+    setStick({ x, y });
+    touchMoveRef.current = { x: x / 38, y: -y / 38 };
+  }
+  function stopStick() {
+    setStick({ x: 0, y: 0 });
+    touchMoveRef.current = { x: 0, y: 0 };
+  }
   function enterLab() {
     const canvas = mountRef.current?.querySelector('canvas');
     if (!canvas) {
@@ -533,14 +583,14 @@ export default function Lab3DScene({ onSelectStation }) {
     <div className="lab-first-person">
       <div className="lab-first-person-stage" ref={mountRef} aria-label="آزمایشگاه سه‌بعدی اول‌شخص" />
       <div className="lab-first-person-crosshair" aria-hidden="true">+</div>
-      {!locked && (
+      {!locked && !mobileActive && (
         <div className="lab-first-person-gate">
           <div className="lab-first-person-gate-card">
             <span className="lab-first-person-kicker">MODERN CHEMISTRY · IMMERSIVE LAB</span>
             <h2>ورود به آزمایشگاه تحقیقاتی</h2>
-            <p>در محیط حرکت کنید، به تجهیزات نزدیک شوید و با کلید E آن‌ها را بردارید یا انتخاب کنید.</p>
-            <button type="button" onClick={enterLab}>شروع گشت‌وگذار در آزمایشگاه</button>
-            <small>W A S D حرکت · موس نگاه · E تعامل · Esc آزادکردن موس</small>
+            <p>در محیط حرکت کنید، به تجهیزات نزدیک شوید و آن‌ها را انتخاب کنید.</p>
+            {touchDevice ? <button type="button" onClick={startMobile}>شروع با کنترل لمسی</button> : <button type="button" onClick={enterLab}>شروع گشت‌وگذار در آزمایشگاه</button>}
+            <small>{touchDevice ? 'دسته مجازی برای حرکت · کشیدن انگشت روی تصویر برای نگاه · دکمه تعامل' : 'W A S D حرکت · موس نگاه · E تعامل · Esc آزادکردن موس'}</small>
           </div>
         </div>
       )}
@@ -549,6 +599,18 @@ export default function Lab3DScene({ onSelectStation }) {
         {heldLabel && <span>در دست: {heldLabel}</span>}
         {targetLabel && locked && <span>هدف: {targetLabel}</span>}
       </div>
+      {mobileActive && (
+        <div className="lab-mobile-controls">
+          <div className="lab-mobile-joystick" aria-label="دسته مجازی حرکت"
+            onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); updateStick(event); }}
+            onPointerMove={(event) => { if (event.buttons) updateStick(event); }}
+            onPointerUp={stopStick} onPointerCancel={stopStick}>
+            <span className="lab-mobile-joystick-knob" style={{ transform: 'translate(' + stick.x + 'px,' + stick.y + 'px)' }} />
+          </div>
+          <button type="button" className="lab-mobile-interact" onClick={() => interactRef.current?.()}>تعامل</button>
+          <button type="button" className="lab-mobile-exit" onClick={() => { stopStick(); mobileActiveRef.current = false; setMobileActive(false); }}>خروج</button>
+        </div>
+      )}
       <div className="lab-first-person-caption" role="status">{error || message}</div>
     </div>
   );
