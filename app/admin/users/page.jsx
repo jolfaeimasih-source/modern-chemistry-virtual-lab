@@ -63,14 +63,12 @@ export default async function AdminUsersPage() {
         <div className="finance-panel-heading">
           <div><span className="eyebrow">CREATE USER</span><h2>افزودن دستی کاربر جدید</h2></div>
         </div>
-        <p className="finance-empty">ایمیل، نام، رمز اولیه و نقش را خودتان وارد کنید. حساب پس از ساخت فعال است و کاربر می‌تواند با همین ایمیل و رمز وارد شود. برای نقش‌های سازمانی انتخاب سازمان الزامی است.</p>
+        <p className="finance-empty">برای ساخت حساب آزمایشی فقط نام و نام خانوادگی، رمز اولیه و نقش را وارد کنید. شناسه ورود داخلی به‌صورت خودکار ساخته می‌شود و به کاربر نمایش داده نمی‌شود؛ ورود با نام کامل و رمز انجام می‌شود. برای نقش‌های سازمانی انتخاب سازمان الزامی است.</p>
         <form className="admin-actions" action={createManagedUser}>
           <label htmlFor="manual-user-name">نام و نام خانوادگی</label>
           <input id="manual-user-name" name="fullName" type="text" minLength="2" maxLength="120" required />
-          <label htmlFor="manual-user-email">ایمیل کاربر</label>
-          <input id="manual-user-email" name="email" type="email" autoComplete="off" required dir="ltr" />
-          <label htmlFor="manual-user-password">رمز عبور اولیه (حداقل ۱۲ نویسه)</label>
-          <input id="manual-user-password" name="password" type="password" minLength="12" maxLength="128" autoComplete="new-password" required />
+          <label htmlFor="manual-user-password">رمز عبور اولیه (حداقل ۸ نویسه)</label>
+          <input id="manual-user-password" name="password" type="password" minLength="8" maxLength="128" autoComplete="new-password" required />
           <label htmlFor="manual-user-role">نقش کاربر</label>
           <select id="manual-user-role" name="role" defaultValue="student" required>
             {Object.entries(roleLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
@@ -99,7 +97,11 @@ export default async function AdminUsersPage() {
                 <article className="feature admin-organization admin-user-row" key={user.user_id}>
                   <div className="admin-user-identity">
                     <h3>{user.full_name || 'بدون نام نمایشی'}</h3>
-                    <p dir="ltr">{user.email || 'بدون ایمیل'}</p>
+                    {user.email?.toLowerCase().endsWith('.test@modernshimiespadan.ir') ? (
+                      <p>روش ورود: نام و نام خانوادگی + رمز عبور</p>
+                    ) : (
+                      <p dir="ltr">{user.email || 'بدون ایمیل'}</p>
+                    )}
                     <p>نقش فعلی: <strong>{roleLabels[user.app_role] || user.app_role || 'دانش‌آموز'}</strong></p>
                     <small className="muted">شناسه: {user.user_id}</small>
                   </div>
@@ -129,8 +131,8 @@ export default async function AdminUsersPage() {
                   </form>
                   <form className="admin-actions" action={deleteManagedUser}>
                     <input type="hidden" name="userId" value={user.user_id} />
-                    <label>برای حذف، ایمیل همین حساب را وارد کنید</label>
-                    <input name="confirmEmail" type="email" required autoComplete="off" placeholder={user.email || 'ایمیل حساب'} disabled={isCurrentUser || user.email?.toLowerCase() === 'jolfa@gmail.com'} dir="ltr" />
+                    <label>برای حذف، {user.email?.toLowerCase().endsWith('.test@modernshimiespadan.ir') ? 'نام کامل' : 'ایمیل'} همین حساب را وارد کنید</label>
+                    <input name={user.email?.toLowerCase().endsWith('.test@modernshimiespadan.ir') ? 'confirmName' : 'confirmEmail'} type="text" required autoComplete="off" placeholder={user.full_name || user.email || 'تأیید حساب'} disabled={isCurrentUser || user.email?.toLowerCase() === 'jolfa@gmail.com'} dir={user.email?.toLowerCase().endsWith('.test@modernshimiespadan.ir') ? 'rtl' : 'ltr'} />
                     <button className="submit" type="submit" disabled={isCurrentUser || user.email?.toLowerCase() === 'jolfa@gmail.com'}>
                       {isCurrentUser || user.email?.toLowerCase() === 'jolfa@gmail.com' ? 'حساب مدیر کل محافظت شده است' : 'حذف دائمی کاربر'}
                     </button>
@@ -143,7 +145,7 @@ export default async function AdminUsersPage() {
       </section>
       <section className="finance-panel">
         <h2>محدوده نقش‌ها</h2>
-        <p className="finance-empty">نقش‌های سراسری: مدیر کل، مدیر فروش و فروش. سایر نقش‌ها به یک سازمان مشخص متصل می‌شوند. حذف کاربر دائمی است و برای جلوگیری از اشتباه، باید ایمیل حساب را در کادر تأیید وارد کنید.</p>
+        <p className="finance-empty">نقش‌های سراسری: مدیر کل، مدیر فروش و فروش. سایر نقش‌ها به یک سازمان مشخص متصل می‌شوند. حساب‌های آزمایشی دستی با نام کامل و رمز وارد می‌شوند و شناسه داخلی ایمیلی آن‌ها در رابط نمایش داده نمی‌شود. حذف کاربر دائمی است و با تأیید نام کامل یا ایمیل حساب انجام می‌شود.</p>
       </section>
       <TestAccountsProvisioner />
     </main>
