@@ -1,6 +1,6 @@
 import { requireRole } from '../../../lib/auth/guards';
 import { createClient } from '../../../lib/supabase/server';
-import { enqueueIntelligenceTask, processLocalIntelligenceTask } from './actions';
+import { enqueueIntelligenceTask, processLocalIntelligenceTask, reviewIntelligenceApproval } from './actions';
 import VoicePanel from './voice-panel';
 
 const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
@@ -8,6 +8,11 @@ const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
 const notices = {
   task_queued: 'وظیفه با موفقیت در صف ثبت شد.',
   task_completed: 'پردازش محلی با موفقیت انجام شد و نتیجه ذخیره شد.',
+  approval_approved: 'نقشه/درخواست تأیید شد. اگر وظیفه متصل در انتظار تأیید بود، به صف اجرا منتقل شد.',
+  approval_rejected: 'نقشه/درخواست رد شد و اگر وظیفه متصل منتظر تأیید بود، لغو شد.',
+  invalid: 'درخواست تأیید معتبر نیست.',
+  review: 'ثبت تصمیم انجام نشد؛ وضعیت درخواست را بررسی و دوباره تلاش کنید.',
+  expired: 'مهلت این درخواست تأیید به پایان رسیده است.',
   invalid: 'اطلاعات وظیفه معتبر نیست. عنوان و نوع وظیفه را بررسی کنید.',
   enqueue: 'ثبت وظیفه در صف انجام نشد. دسترسی و وضعیت پایگاه داده را بررسی کنید.',
   claim: 'این وظیفه دیگر در صف آماده اجرا نیست یا دسترسی لازم وجود ندارد.',
@@ -25,7 +30,7 @@ export default async function IntelligencePage({ searchParams }) {
   const [agents, tasks, approvals, research, runs, taskRuns] = await Promise.all([
     supabase.from('ai_agents').select('slug,display_name,category,description,enabled,autonomy_level').order('category'),
     supabase.from('ai_tasks').select('id,status,title,priority,created_at,result_payload').order('created_at', { ascending: false }).limit(8),
-    supabase.from('ai_approvals').select('id,action_type,summary,status,created_at').eq('status', 'pending').order('created_at', { ascending: false }).limit(8),
+    supabase.from('ai_approvals').select('id,task_id,action_type,summary,details,status,created_at,expires_at,reviewed_at').order('created_at', { ascending: false }).limit(8),
     supabase.from('ai_market_research').select('id', { count: 'exact', head: true }),
     supabase.from('ai_agent_runs').select('id', { count: 'exact', head: true }),
     supabase.from('ai_agent_runs').select('task_id,status,error_code,error_message').not('error_code', 'is', null).order('created_at', { ascending: false }).limit(8),
@@ -33,16 +38,24 @@ export default async function IntelligencePage({ searchParams }) {
   const errors = [agents.error,tasks.error,approvals.error,research.error,runs.error,taskRuns.error].filter(Boolean);
   const agentRows = agents.data ?? [];
   const taskRows = tasks.data ?? [];
-  const pending = approvals.data ?? [];
+  const approvalRows = approvals.data ?? [];
+  const pendingCount = approvalRows.filter((item) => item.status === 'pending').length;
   const taskErrors = taskRuns.data ?? [];
   const statusLabel = {queued:'در صف',planning:'در حال برنامه‌ریزی',running:'در حال اجرا',waiting_approval:'منتظر تأیید',succeeded:'موفق',failed:'ناموفق',cancelled:'لغوشده'};
+  const approvalStatusLabel = {pending:'در انتظار تأیید',approved:'تأییدشده',rejected:'ردشده',expired:'منقضی‌شده',cancelled:'لغوشده'};
   const noticeKey = params?.task_error
     ? String(params.task_error)
     : params?.task_queued === '1'
       ? 'task_queued'
       : params?.task_completed === '1'
         ? 'task_completed'
-        : '';
+        : params?.approval_approved === '1'
+          ? 'approval_approved'
+          : params?.approval_rejected === '1'
+            ? 'approval_rejected'
+            : params?.approval_error
+              ? String(params.approval_error)
+              : '';
   const noticeText = notices[noticeKey];
   const isSuccess = noticeKey === 'task_queued' || noticeKey === 'task_completed';
 
@@ -62,7 +75,7 @@ export default async function IntelligencePage({ searchParams }) {
       <section className="intelligence-metrics">
         <article className="intelligence-metric"><span>عامل‌های تعریف‌شده</span><strong>{number(agentRows.length)}</strong></article>
         <article className="intelligence-metric"><span>وظایف اخیر</span><strong>{number(taskRows.length)}</strong></article>
-        <article className="intelligence-metric"><span>تأییدهای منتظر</span><strong>{number(pending.length)}</strong></article>
+        <article className="intelligence-metric"><span>تأییدهای منتظر (در فهرست اخیر)</span><strong>{number(pendingCount)}</strong></article>
         <article className="intelligence-metric"><span>سوابق اجرای عامل‌ها</span><strong>{number(runs.count)}</strong></article>
         <article className="intelligence-metric"><span>یافته‌های تحقیقات بازار</span><strong>{number(research.count)}</strong></article>
       </section>
@@ -91,7 +104,28 @@ export default async function IntelligencePage({ searchParams }) {
       </section>
       <section className="intelligence-two-columns">
         <div className="intelligence-section"><div className="intelligence-section-heading"><div><span className="eyebrow">APPROVAL QUEUE</span><h2>در انتظار تأیید مدیر</h2></div></div>
-          {pending.length === 0 ? <p className="intelligence-empty">در حال حاضر موردی برای تأیید ثبت نشده است.</p> : pending.map((item) => <article className="intelligence-list-row" key={item.id}><div><strong>{item.summary}</strong><small>{item.action_type}</small></div><span className="intelligence-state is-pending">نیازمند بررسی</span></article>)}
+          {approvalRows.length === 0 ? <p className="intelligence-empty">در حال حاضر موردی برای تأیید ثبت نشده است.</p> : approvalRows.map((item) => <article className="intelligence-list-row" key={item.id}>
+            <div>
+              <strong>{item.summary}</strong>
+              <small>{item.action_type} · ثبت: {new Date(item.created_at).toLocaleString('fa-IR')}</small>
+              {item.task_id && <small>وظیفه متصل: {item.task_id}</small>}
+              {item.status === 'pending' ? <div className="admin-actions" style={{ marginTop: 10 }}>
+                <form action={reviewIntelligenceApproval}>
+                  <input type="hidden" name="approval_id" value={item.id} />
+                  <input type="hidden" name="decision" value="approved" />
+                  <input name="review_note" placeholder="یادداشت تأیید (اختیاری)" maxLength={2000} />
+                  <button type="submit" className="button-primary">تأیید نقشه و انتقال به صف اجرا</button>
+                </form>
+                <form action={reviewIntelligenceApproval}>
+                  <input type="hidden" name="approval_id" value={item.id} />
+                  <input type="hidden" name="decision" value="rejected" />
+                  <input name="review_note" placeholder="دلیل رد (اختیاری)" maxLength={2000} />
+                  <button type="submit" className="secondary-button">رد نقشه</button>
+                </form>
+              </div> : item.reviewed_at ? <small>بررسی شده: {new Date(item.reviewed_at).toLocaleString('fa-IR')}</small> : null}
+            </div>
+            <span className={item.status === 'pending' ? 'intelligence-state is-pending' : item.status === 'approved' ? 'intelligence-state is-enabled' : 'intelligence-state'}>{approvalStatusLabel[item.status] ?? item.status}</span>
+          </article>)}
         </div>
         <div className="intelligence-section"><div className="intelligence-section-heading"><div><span className="eyebrow">TASK MONITOR</span><h2>آخرین وظایف</h2></div></div>
           {taskRows.length === 0 ? <p className="intelligence-empty">هنوز وظیفه‌ای به هسته مرکزی ارسال نشده است.</p> : taskRows.map((item) => {
