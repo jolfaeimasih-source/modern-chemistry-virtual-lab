@@ -43,9 +43,9 @@ export default function Lab3DScene(){
    const up=()=>{dragging=false;};
    const wheel=e=>{e.preventDefault();cameraRef.current.distance=Math.max(7,Math.min(17,cameraRef.current.distance+e.deltaY*.012));draw();};
    canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('wheel',wheel,{passive:false});
-   observer=new ResizeObserver(resize);observer.observe(canvas);resize();
+   observer=new ResizeObserver(resize);observer.observe(canvas);window.addEventListener('resize',resize);resize();
   }catch(error){console.error('3D laboratory renderer:',error);}
-  return()=>{observer?.disconnect();if(buffer)gl.deleteBuffer(buffer);if(program)gl.deleteProgram(program);};
+  return()=>{observer?.disconnect();window.removeEventListener('resize',resize);if(buffer)gl.deleteBuffer(buffer);if(program)gl.deleteProgram(program);};
  },[]);
  function resetCamera(){cameraRef.current={yaw:.58,pitch:.36,distance:10.8};const canvas=canvasRef.current;if(canvas){canvas.dispatchEvent(new Event('resize'));window.dispatchEvent(new Event('resize'));}}
  return <div className="lab-3d-viewport"><canvas ref={canvasRef} className="lab-3d-canvas" aria-label="مدل سه‌بعدی تعاملی فضای آزمایشگاه؛ با کشیدن تصویر زاویه دید را تغییر دهید"/><div className="lab-3d-overlay"><span className="lab-3d-scene-label">نمای سه‌بعدی · محیط آزمایشگاه</span><button type="button" onClick={resetCamera}>بازنشانی زاویه دید</button></div><div className="lab-3d-help">برای چرخش، تصویر را بکشید · برای نزدیک‌نمایی، اسکرول کنید</div></div>;
