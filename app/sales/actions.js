@@ -97,7 +97,7 @@ export async function updateCrmContactStage(formData) {
 }
 
 export async function completeCrmActivity(formData) {
-  await requireRole(['admin', 'sales_manager', 'sales']);
+  const claims = await requireRole(['admin', 'sales_manager', 'sales']);
   const activityId = value(formData, 'activityId', 50);
   if (!activityId) throw new Error('شناسه پیگیری معتبر نیست.');
   const supabase = await createClient();
