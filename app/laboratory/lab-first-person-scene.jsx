@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const ROOM = { width: 16, depth: 12, halfW: 8, halfD: 6 };
 const STATION_BY_OBJECT = {
@@ -306,10 +307,16 @@ export default function Lab3DScene({ onSelectStation }) {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
       renderer.setSize(mount.clientWidth, mount.clientHeight);
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.05;
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      const environmentScene = new RoomEnvironment();
+      const environmentTexture = pmremGenerator.fromScene(environmentScene, 0.04).texture;
+      scene.environment = environmentTexture;
+      environmentScene.dispose?.();
+      pmremGenerator.dispose();
       mount.appendChild(renderer.domElement);
 
       scene.add(new THREE.HemisphereLight(0xe9f5f0, 0x53666a, 1.75));
@@ -471,6 +478,7 @@ export default function Lab3DScene({ onSelectStation }) {
           else object.material?.dispose?.();
           if (object.material?.map) object.material.map.dispose?.();
         });
+        scene.environment?.dispose?.();
         renderer?.dispose();
         if (renderer?.domElement.parentNode === mount) mount.removeChild(renderer.domElement);
       };
