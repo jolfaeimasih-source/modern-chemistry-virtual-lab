@@ -29,7 +29,7 @@ const memberStatusLabels = {
 };
 
 export default async function OrganizationDashboardPage({ params }) {
-  await requireUser();
+  const claims = await requireUser();
   const { organizationId } = await params;
   const supabase = await createClient();
 
@@ -37,6 +37,7 @@ export default async function OrganizationDashboardPage({ params }) {
     .from('organization_members')
     .select('member_role, membership_status')
     .eq('organization_id', organizationId)
+    .eq('user_id', claims.sub)
     .eq('membership_status', 'active')
     .maybeSingle();
 
