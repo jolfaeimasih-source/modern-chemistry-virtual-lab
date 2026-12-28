@@ -432,7 +432,7 @@ export default function Lab3DScene({ onSelectStation }) {
           }
           const target = selectTarget();
           for (const [object, original] of previousMaterials.entries()) {
-            if (object.material?.emissive) object.material.emissive.copy(original);
+            if (object.material?.emissive) object.material.emissive.copy(original.emissive);
           }
           previousMaterials.clear();
           if (target?.material?.emissive) {
