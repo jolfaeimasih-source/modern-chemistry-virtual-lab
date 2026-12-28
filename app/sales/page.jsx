@@ -1,11 +1,116 @@
+import Link from 'next/link';
 import { requireRole } from '../../lib/auth/guards';
+import { createClient } from '../../lib/supabase/server';
+import { createCrmActivity, createCrmContact, createCrmOpportunity, updateCrmContactStage, completeCrmActivity } from './actions';
+
+const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
+const date = (value) => value ? new Date(value).toLocaleString('fa-IR') : 'بدون موعد';
+const stageLabels = { new: 'جدید', contacted: 'تماس‌گرفته', qualified: 'واجد شرایط', customer: 'مشتری', inactive: 'غیرفعال' };
 
 export default async function SalesWorkspacePage() {
   const claims = await requireRole(['sales_manager', 'sales']);
+  const role = claims.app_metadata?.role;
+  const supabase = await createClient();
+  const [contactsResult, opportunitiesResult, activitiesResult] = await Promise.all([
+    supabase.from('crm_contacts').select('id,full_name,company_name,phone,email,contact_type,lifecycle_stage,created_at').order('updated_at', { ascending: false }).limit(50),
+    supabase.from('crm_opportunities').select('id,title,stage,estimated_value,currency,probability,expected_close_on,crm_contacts(full_name,company_name)').order('updated_at', { ascending: false }).limit(30),
+    supabase.from('crm_activities').select('id,subject,activity_type,status,due_at,details,crm_contacts(full_name)').order('due_at', { ascending: true }).limit(30),
+  ]);
+  const contacts = contactsResult.data ?? [];
+  const opportunities = opportunitiesResult.data ?? [];
+  const activities = activitiesResult.data ?? [];
+  const pendingActivities = activities.filter((item) => item.status === 'pending');
+  const roleName = role === 'sales_manager' ? 'مدیر فروش' : 'کارشناس فروش';
+
   return (
-    <main className="workspace">
-      <header className="workspace-header"><span className="eyebrow">MODERN SHIMI · SALES</span><h1>کارتابل مدیر فروش</h1><p>خوش آمدید، {claims.email}</p><p><a href="/workspaces">فهرست فضاهای کاری</a></p></header>
-      <section className="welcome-card"><span className="role-pill">SALES</span><h2>فضای کاری فروش</h2><p>این کارتابل مطابق تفکیک نقش‌ها خارج از محیط سه‌بعدی آزمایشگاه نگه داشته شده است. امکانات اختصاصی فروش در ماژول فروش و عملیات سازمانی توسعه داده می‌شوند.</p></section>
+    <main className="workspace finance-shell">
+      <header className="workspace-header">
+        <span className="eyebrow">MODERN SHIMI · SALES CRM</span>
+        <h1>کارتابل {roleName}</h1>
+        <p>مخاطبان، سرنخ‌ها، فرصت‌های فروش، پیگیری‌ها و سوابق ارتباط با مشتری.</p>
+        <div className="finance-back-link"><Link href="/workspace">بازگشت به کارتابل نقش</Link></div>
+      </header>
+
+      <section className="finance-metrics" aria-label="شاخص‌های فروش">
+        <article className="finance-metric"><span>مخاطبان قابل دسترسی</span><strong>{number(contacts.length)}</strong><small>سرنخ‌ها و مشتریان</small></article>
+        <article className="finance-metric"><span>فرصت‌های فروش</span><strong>{number(opportunities.length)}</strong><small>فرصت‌های ثبت‌شده</small></article>
+        <article className="finance-metric"><span>پیگیری‌های باز</span><strong>{number(pendingActivities.length)}</strong><small>تماس، جلسه، ایمیل و اقدام بعدی</small></article>
+        <article className="finance-metric"><span>فرصت‌های موفق</span><strong>{number(opportunities.filter((item) => item.stage === 'won').length)}</strong><small>فروش‌های برنده‌شده</small></article>
+      </section>
+
+      <section className="finance-panel">
+        <div className="finance-panel-heading"><div><span className="eyebrow">NEW CONTACT</span><h2>ثبت مخاطب یا سرنخ</h2></div></div>
+        <form action={createCrmContact} className="finance-contract-form">
+          <label>نام و نام خانوادگی<input name="fullName" required maxLength="160" /></label>
+          <label>شرکت / مجموعه<input name="companyName" maxLength="200" /></label>
+          <label>تلفن<input name="phone" maxLength="40" /></label>
+          <label>ایمیل<input name="email" type="email" maxLength="254" /></label>
+          <label>نوع مخاطب<select name="contactType" defaultValue="lead"><option value="lead">سرنخ</option><option value="customer">مشتری</option><option value="partner">همکار تجاری</option></select></label>
+          <label>منبع آشنایی<input name="source" placeholder="تماس، سایت، معرفی..." maxLength="80" /></label>
+          <label className="finance-contract-wide">یادداشت<textarea name="notes" rows="2" maxLength="2000" /></label>
+          <div className="finance-contract-wide"><button className="submit" type="submit">ثبت مخاطب</button></div>
+        </form>
+        {contactsResult.error ? <p className="finance-empty">بارگذاری مخاطبان با خطا روبه‌رو شد.</p> : null}
+      </section>
+
+      <section className="finance-panel">
+        <div className="finance-panel-heading"><div><span className="eyebrow">CONTACT REGISTER</span><h2>دفتر مخاطبان</h2></div></div>
+        {!contacts.length ? <p className="finance-empty">هنوز مخاطبی ثبت نشده است.</p> : (
+          <div className="finance-partner-list">{contacts.map((contact) => (
+            <article className="finance-partner-row" key={contact.id}>
+              <div><strong>{contact.full_name} {contact.company_name ? '· ' + contact.company_name : ''}</strong><small>{contact.phone || 'بدون تلفن'} · {contact.email || 'بدون ایمیل'} · {contact.contact_type}</small>
+                <form action={updateCrmContactStage} className="order-ops-form"><input type="hidden" name="contactId" value={contact.id} /><select name="stage" defaultValue={contact.lifecycle_stage}>{Object.entries(stageLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select><button className="tab" type="submit">به‌روزرسانی مرحله</button></form>
+              </div>
+              <span className="finance-state">{stageLabels[contact.lifecycle_stage] || contact.lifecycle_stage}</span>
+            </article>
+          ))}</div>
+        )}
+      </section>
+
+      <section className="finance-panel">
+        <div className="finance-panel-heading"><div><span className="eyebrow">NEW OPPORTUNITY</span><h2>ثبت فرصت فروش</h2></div></div>
+        <form action={createCrmOpportunity} className="finance-contract-form">
+          <label>مخاطب<select name="contactId" required defaultValue=""><option value="" disabled>انتخاب مخاطب</option>{contacts.map((item) => <option key={item.id} value={item.id}>{item.full_name} {item.company_name ? '· ' + item.company_name : ''}</option>)}</select></label>
+          <label>عنوان فرصت<input name="title" required maxLength="180" /></label>
+          <label>مرحله<select name="stage" defaultValue="prospecting"><option value="prospecting">شناسایی</option><option value="qualification">ارزیابی</option><option value="proposal">پیشنهاد قیمت</option><option value="negotiation">مذاکره</option><option value="won">برنده</option><option value="lost">از دست‌رفته</option></select></label>
+          <label>مبلغ تخمینی<input name="estimatedValue" type="number" min="0" step="0.01" /></label>
+          <label>ارز<select name="currency" defaultValue="IRR"><option value="IRR">ریال</option><option value="USD">دلار</option><option value="EUR">یورو</option></select></label>
+          <label>احتمال موفقیت (%)<input name="probability" type="number" min="0" max="100" defaultValue="20" /></label>
+          <label>تاریخ احتمالی فروش<input name="expectedCloseOn" type="date" /></label>
+          <div className="finance-contract-wide"><button className="submit" type="submit" disabled={!contacts.length}>ثبت فرصت</button></div>
+        </form>
+      </section>
+
+      <section className="finance-panel">
+        <div className="finance-panel-heading"><div><span className="eyebrow">OPPORTUNITIES</span><h2>فرصت‌های فروش</h2></div></div>
+        {!opportunities.length ? <p className="finance-empty">فرصت فروشی ثبت نشده است.</p> : (
+          <div className="finance-partner-list">{opportunities.map((item) => (
+            <article className="finance-partner-row" key={item.id}>
+              <div><strong>{item.title}</strong><small>{item.crm_contacts?.full_name || 'مخاطب'} · {item.estimated_value == null ? 'مبلغ نامشخص' : number(item.estimated_value) + ' ' + item.currency} · احتمال {number(item.probability)}٪ · موعد: {date(item.expected_close_on)}</small></div>
+              <span className="finance-state">{item.stage}</span>
+            </article>
+          ))}</div>
+        )}
+      </section>
+
+      <section className="finance-panel">
+        <div className="finance-panel-heading"><div><span className="eyebrow">FOLLOW UPS</span><h2>ثبت و پیگیری اقدام بعدی</h2></div></div>
+        <form action={createCrmActivity} className="finance-contract-form">
+          <label>مخاطب<select name="contactId" required defaultValue=""><option value="" disabled>انتخاب مخاطب</option>{contacts.map((item) => <option key={item.id} value={item.id}>{item.full_name}</option>)}</select></label>
+          <label>نوع پیگیری<select name="activityType" defaultValue="call"><option value="call">تماس</option><option value="email">ایمیل</option><option value="meeting">جلسه</option><option value="task">اقدام</option><option value="note">یادداشت</option></select></label>
+          <label>عنوان<input name="subject" required maxLength="180" /></label>
+          <label>موعد<input name="dueAt" type="datetime-local" /></label>
+          <label className="finance-contract-wide">جزئیات<textarea name="details" rows="2" maxLength="2000" /></label>
+          <div className="finance-contract-wide"><button className="submit" type="submit" disabled={!contacts.length}>ثبت پیگیری</button></div>
+        </form>
+        <div className="finance-partner-list">{activities.map((item) => (
+          <article className="finance-partner-row" key={item.id}>
+            <div><strong>{item.subject}</strong><small>{item.crm_contacts?.full_name || 'مخاطب'} · {item.activity_type} · {date(item.due_at)}</small></div>
+            {item.status === 'pending' ? <form action={completeCrmActivity}><input type="hidden" name="activityId" value={item.id} /><button className="tab" type="submit">انجام شد</button></form> : <span className="finance-state">{item.status}</span>}
+          </article>
+        ))}</div>
+      </section>
+      <div className="finance-notice">مدیر فروش در این مرحله همه رکوردهای CRM را می‌بیند و کارشناس فروش فقط رکوردهای تخصیص‌یافته یا ایجادشده توسط خودش را مشاهده می‌کند. مدیریت تیم، تخصیص گروهی، اهداف و گزارش عملکرد در مرحله بعد تکمیل می‌شود.</div>
     </main>
   );
 }
