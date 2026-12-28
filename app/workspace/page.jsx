@@ -91,34 +91,39 @@ export default async function RoleWorkspacePage() {
         <p>حساب: <strong>{claims.email || 'کاربر سامانه'}</strong> · نقش فعال: <strong>{config.name}</strong></p>
       </header>
 
-      <section className="feature-list" aria-label="ماژول‌های اختصاصی نقش">
-        {config.groups.map(([title, description, href, status]) => (
-          <article className="feature" key={title}>
-            <span className="feature-icon" aria-hidden="true">{href ? '▦' : '◷'}</span>
-            <span>
-              <strong>{title}</strong><br />
-              <small>{description}</small><br />
-              <small><strong>وضعیت: {status}</strong></small>
-              {href ? <><br /><Link href={href}>ورود به بخش</Link></> : null}
-            </span>
-          </article>
-        ))}
-      </section>
+      <nav className="workspace-toolbar" aria-label="انتخاب بخش‌های کارتابل">
+        <details className="workspace-dropdown">
+          <summary><span>▤</span> بخش‌های کارتابل <small>{config.groups.length} بخش</small></summary>
+          <div className="workspace-dropdown-content">
+            {config.groups.map(([title, description, href, status]) => (
+              <div className="workspace-tool-row" key={title}>
+                <span className="workspace-tool-icon" aria-hidden="true">{href ? '▦' : '◷'}</span>
+                <span className="workspace-tool-copy"><strong>{title}</strong><small>{description}</small></span>
+                <span className={href ? 'workspace-tool-status is-active' : 'workspace-tool-status'}>{status}</span>
+                {href ? <Link href={href} className="workspace-tool-link">ورود ←</Link> : <span className="workspace-tool-link is-disabled">به‌زودی</span>}
+              </div>
+            ))}
+          </div>
+        </details>
 
-      <section className="welcome-card" style={{ marginTop: 24 }}>
-        <h2>طراحی آزمایش و محصول با هوش مصنوعی</h2>
-        <p>درخواست یک آزمایش جدید یا توسعه محصول را ثبت کنید و با دستیار علمی برای تدوین طرح و پروتکل پیشنهادی گفتگو کنید.</p>
-        <Link className="submit" href="/experiment-studio">شروع طراحی آزمایش یا محصول</Link>
-        <p><Link href="/laboratory/experiments">مشاهده فهرست مرکزی آزمایش‌های تکمیل‌شده</Link></p>
-      </section>
+        <details className="workspace-dropdown">
+          <summary><span>✧</span> طراحی آزمایش و محصول <small>دستیار علمی</small></summary>
+          <div className="workspace-dropdown-content workspace-dropdown-single">
+            <p>درخواست یک آزمایش جدید یا توسعه محصول را ثبت کنید و با دستیار علمی برای تدوین طرح و پروتکل پیشنهادی گفتگو کنید.</p>
+            <Link className="workspace-tool-link workspace-tool-primary" href="/experiment-studio">شروع طراحی آزمایش یا محصول ←</Link>
+            <Link className="workspace-inline-link" href="/laboratory/experiments">فهرست مرکزی آزمایش‌های تکمیل‌شده</Link>
+          </div>
+        </details>
 
-      <section className="welcome-card" style={{ marginTop: 24 }}>
-        <h2>آزمایشگاه مجازی</h2>
-        <p>محیط آزمایشگاهی مستقل از کارتابل شغلی است و دسترسی آن بر اساس مجوزهای جداگانه کنترل می‌شود.</p>
-        {['admin','sales_manager'].includes(role)
-          ? <p>نقش مدیر کل و مدیر فروش به محیط اصلی آزمایشگاه مجازی دسترسی مستقیم ندارند.</p>
-          : <Link className="submit" href="/laboratory">ورود به محیط آزمایشگاه مجازی</Link>}
-      </section>
+        <details className="workspace-dropdown workspace-lab-dropdown">
+          <summary><span>⚗</span> آزمایشگاه مجازی <small>ورود به محیط سه‌بعدی</small></summary>
+          <div className="workspace-dropdown-content workspace-dropdown-single">
+            {['admin','sales_manager'].includes(role)
+              ? <p>نقش مدیر کل و مدیر فروش به محیط اصلی آزمایشگاه مجازی دسترسی مستقیم ندارند.</p>
+              : <><p>با انتخاب این بخش وارد محیط آزمایشگاه می‌شوید. سپس می‌توانید از راهنمای هوشمند بخواهید محیط، تجهیزات و مسیر آزمایش متناسب با نیازتان را آماده کند.</p><Link className="workspace-tool-link workspace-tool-primary" href="/laboratory">ورود به آزمایشگاه مجازی ←</Link></>}
+          </div>
+        </details>
+      </nav>
     </main>
   );
 }
