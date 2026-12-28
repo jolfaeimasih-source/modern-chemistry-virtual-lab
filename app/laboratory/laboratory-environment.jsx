@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Lab3DScene from './lab-3d-scene';
+import { startVirtualLabSession, finishVirtualLabSession } from './actions';
 
 const stations = [
   { id: 'bench', icon: '⚗️', title: 'میز آزمایش شیمی', subtitle: 'محیط اجرای شبیه‌سازی‌ها', detail: 'از این میز برای انتخاب آزمایش‌های آموزشی، مشاهده مراحل و بررسی نتایج شبیه‌سازی استفاده کنید.', action: 'مشاهده آزمایش‌ها', href: '/student/virtual-lab' },
@@ -11,8 +12,11 @@ const stations = [
   { id: 'class', icon: '📚', title: 'کلاس و پروژه‌ها', subtitle: 'فضای یادگیری و همکاری', detail: 'فعالیت‌های آموزشی و پروژه‌های خود را از فضای سازمانی پیگیری کنید.', action: 'فضای سازمانی', href: '/organizations' },
 ];
 
-export default function LaboratoryEnvironment({ userEmail, role }) {
-  const [selected, setSelected] = useState('bench');
+export default function LaboratoryEnvironment({ userEmail, role, initialSessionId = null, initialStation = 'bench' }) {
+  const [selected, setSelected] = useState(initialStation);
+  const [sessionId, setSessionId] = useState(initialSessionId);
+  const [sessionBusy, setSessionBusy] = useState(false);
+  const [sessionMessage, setSessionMessage] = useState('');
   const [question, setQuestion] = useState('');
   const [messages, setMessages] = useState([{ role: 'assistant', content: 'سلام! من راهنمای هوشمند آزمایشگاه مدرن شیمی هستم. یک ایستگاه را انتخاب کنید یا درباره مفاهیم، تجهیزات و ایمنی آزمایشگاه سؤال بپرسید.' }]);
   const [busy, setBusy] = useState(false);
@@ -33,6 +37,36 @@ export default function LaboratoryEnvironment({ userEmail, role }) {
     selected === 'shelf' ? 'ورود به بانک مواد' :
     selected === 'hood' ? 'مرور اطلاعات ایمنی' : 'ورود به فضای آزمایش';
 
+
+  async function beginSession() {
+    if (sessionBusy || sessionId) return;
+    setSessionBusy(true);
+    setSessionMessage('');
+    try {
+      const result = await startVirtualLabSession(selected);
+      setSessionId(result.id);
+      setSessionMessage(result.resumed ? 'جلسه فعال قبلی شما بازیابی شد.' : 'جلسه آزمایشگاه با موفقیت آغاز شد.');
+    } catch (err) {
+      setSessionMessage(err.message || 'شروع جلسه انجام نشد.');
+    } finally {
+      setSessionBusy(false);
+    }
+  }
+
+  async function endSession() {
+    if (sessionBusy || !sessionId) return;
+    setSessionBusy(true);
+    setSessionMessage('');
+    try {
+      await finishVirtualLabSession(sessionId);
+      setSessionId(null);
+      setSessionMessage('جلسه با موفقیت پایان یافت و در سوابق شما ثبت شد.');
+    } catch (err) {
+      setSessionMessage(err.message || 'پایان جلسه انجام نشد.');
+    } finally {
+      setSessionBusy(false);
+    }
+  }
 
   async function askGuide(event) {
     event.preventDefault();
@@ -78,6 +112,11 @@ export default function LaboratoryEnvironment({ userEmail, role }) {
             </div>
           </div>
           <div className="lab-station-detail"><div className="lab-station-icon">{active.icon}</div><div className="lab-station-copy"><span className="eyebrow">ایستگاه انتخاب‌شده</span><h2>{active.title}</h2><p>{active.detail}</p></div><a className="lab-primary-button" href={activeHref}>{activeAction} ←</a></div>
+          <div className="lab-session-controls">
+            <div><span className={sessionId ? 'lab-live-dot' : 'lab-session-idle-dot'} /> <strong>{sessionId ? 'جلسه فعال است' : 'جلسه‌ای فعال نیست'}</strong><small>{sessionId ? 'سوابق این نشست به حساب کاربری شما متصل است.' : 'برای ثبت حضور در محیط سه‌بعدی، جلسه را آغاز کنید.'}</small></div>
+            {sessionId ? <button type="button" onClick={endSession} disabled={sessionBusy}>{sessionBusy ? 'در حال ثبت…' : 'پایان جلسه'}</button> : <button type="button" onClick={beginSession} disabled={sessionBusy}>{sessionBusy ? 'در حال ثبت…' : 'شروع جلسه آزمایش'}</button>}
+            {sessionMessage && <p role="status">{sessionMessage}</p>}
+          </div>
           <div className="lab-station-shortcuts">{stations.map((station) => <button key={station.id} className={selected === station.id ? 'is-active' : ''} onClick={() => setSelected(station.id)}><span>{station.icon}</span>{station.title}</button>)}</div>
         </section>
         <aside className="lab-guide-panel">
