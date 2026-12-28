@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requireUser } from '../../lib/auth/guards';
 import { createClient } from '../../lib/supabase/server';
+import { addEquipmentToOrganization, addMaterialToOrganization, updateEquipmentCondition, reviewEquipmentReservation } from './actions';
 
 const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
 const date = (value) => value ? new Date(value).toLocaleDateString('fa-IR') : '—';
@@ -20,7 +21,7 @@ export default async function LaboratoryManagementPage() {
 
   const organizationIds = [...new Set(memberships.map((item) => item.organization_id))];
   const [
-    organizationsResult, equipmentResult, materialsResult, reservationsResult,
+    organizationsResult, equipmentResult, materialsResult, reservationsResult, equipmentCatalogResult, materialsCatalogResult,
   ] = await Promise.all([
     supabase.from('organizations').select('id,display_name').in('id', organizationIds).eq('status', 'active').order('display_name'),
     supabase.from('organization_equipment_inventory')
@@ -32,6 +33,8 @@ export default async function LaboratoryManagementPage() {
     supabase.from('equipment_reservations')
       .select('id,inventory_item_id,starts_at,ends_at,status,notes,organization_equipment_inventory(asset_tag,organization_id,equipment_catalog(name))')
       .order('starts_at', { ascending: true }).limit(50),
+    supabase.from('equipment_catalog').select('id,name,category').eq('active',true).order('name'),
+    supabase.from('materials_catalog').select('id,name,cas_number').eq('active',true).order('name'),
   ]);
 
   const organizations = organizationsResult.data ?? [];
@@ -39,6 +42,8 @@ export default async function LaboratoryManagementPage() {
   const equipment = equipmentResult.data ?? [];
   const materials = materialsResult.data ?? [];
   const reservations = reservationsResult.data ?? [];
+  const equipmentCatalog = equipmentCatalogResult.data ?? [];
+  const materialsCatalog = materialsCatalogResult.data ?? [];
   const activeReservations = reservations.filter((item) => ['requested', 'approved'].includes(item.status));
   const needsAttention = equipment.filter((item) => ['maintenance'].includes(item.condition_status));
   const expiredMaterials = materials.filter((item) => item.expires_on && item.expires_on < new Date().toISOString().slice(0, 10));
@@ -63,6 +68,38 @@ export default async function LaboratoryManagementPage() {
         ))}</div>
       </section>
 
+      <section className="finance-panel">
+        <div className="finance-panel-heading"><div><span className="eyebrow">REGISTER EQUIPMENT</span><h2>افزودن تجهیز به موجودی سازمان</h2></div></div>
+        {!equipmentCatalog.length ? <p className="finance-empty">کاتالوگ تجهیزات هنوز خالی است؛ مدیر کل باید ابتدا تجهیزات مرجع را در پنل مدیریت تعریف کند.</p> : (
+          <form action={addEquipmentToOrganization} className="finance-contract-form">
+            <label>سازمان<select name="organizationId" required>{organizations.map((item)=><option key={item.id} value={item.id}>{item.display_name}</option>)}</select></label>
+            <label>تجهیز مرجع<select name="equipmentId" required>{equipmentCatalog.map((item)=><option key={item.id} value={item.id}>{item.name} · {item.category}</option>)}</select></label>
+            <label>برچسب دارایی<input name="assetTag" maxLength="100"/></label>
+            <label>محل استقرار<input name="location" maxLength="160"/></label>
+            <label>وضعیت<select name="conditionStatus" defaultValue="available"><option value="available">آماده‌به‌کار</option><option value="maintenance">در تعمیر / سرویس</option><option value="reserved">رزروشده</option><option value="retired">خارج از چرخه</option></select></label>
+            <label>تاریخ تهیه<input name="acquiredAt" type="date"/></label>
+            <label className="finance-contract-wide">یادداشت<textarea name="notes" rows="2" maxLength="2000"/></label>
+            <div className="finance-contract-wide"><button className="submit" type="submit">ثبت تجهیز</button></div>
+          </form>
+        )}
+      </section>
+
+      <section className="finance-panel">
+        <div className="finance-panel-heading"><div><span className="eyebrow">REGISTER MATERIAL</span><h2>افزودن ماده به موجودی سازمان</h2></div></div>
+        {!materialsCatalog.length ? <p className="finance-empty">کاتالوگ مواد هنوز خالی است؛ مدیر کل باید ابتدا مواد مرجع را تعریف کند.</p> : (
+          <form action={addMaterialToOrganization} className="finance-contract-form">
+            <label>سازمان<select name="organizationId" required>{organizations.map((item)=><option key={item.id} value={item.id}>{item.display_name}</option>)}</select></label>
+            <label>ماده مرجع<select name="materialId" required>{materialsCatalog.map((item)=><option key={item.id} value={item.id}>{item.name} · CAS {item.cas_number||'—'}</option>)}</select></label>
+            <label>مقدار<input name="quantity" type="number" min="0" step="0.001" required/></label>
+            <label>واحد<input name="unit" required maxLength="40" placeholder="g، kg، mL، L..."/></label>
+            <label>شماره لات<input name="lotNumber" maxLength="100"/></label>
+            <label>تاریخ انقضا<input name="expiresOn" type="date"/></label>
+            <label className="finance-contract-wide">محل نگهداری<input name="storageLocation" maxLength="160"/></label>
+            <div className="finance-contract-wide"><button className="submit" type="submit">ثبت موجودی ماده</button></div>
+          </form>
+        )}
+      </section>
+
       <section className="finance-metrics" aria-label="شاخص‌های آزمایشگاه">
         <article className="finance-metric"><span>تجهیزات ثبت‌شده</span><strong>{number(equipment.length)}</strong><small>دارایی‌های تجهیزاتی سازمان</small></article>
         <article className="finance-metric"><span>تجهیزات نیازمند رسیدگی</span><strong>{number(needsAttention.length)}</strong><small>تعمیر، سرویس یا خروج از خدمت</small></article>
@@ -77,7 +114,7 @@ export default async function LaboratoryManagementPage() {
           <div className="finance-partner-list">{equipment.map((item) => (
             <article className="finance-partner-row" key={item.id}>
               <div><strong>{item.equipment_catalog?.name || 'تجهیز ثبت‌شده'} · {item.asset_tag || 'بدون برچسب دارایی'}</strong><small>{item.equipment_catalog?.category || 'دسته نامشخص'} · {item.location || 'محل نامشخص'} · {organizationNames.get(item.organization_id) || 'سازمان'}</small></div>
-              <span className="finance-state">{item.condition_status}</span>
+              <form action={updateEquipmentCondition} className="order-ops-form"><input type="hidden" name="inventoryId" value={item.id}/><select name="conditionStatus" defaultValue={item.condition_status}><option value="available">آماده‌به‌کار</option><option value="maintenance">در تعمیر / سرویس</option><option value="reserved">رزروشده</option><option value="retired">خارج از چرخه</option></select><button className="tab" type="submit">ثبت وضعیت</button></form>
             </article>
           ))}</div>
         )}
@@ -101,7 +138,7 @@ export default async function LaboratoryManagementPage() {
           <div className="finance-partner-list">{reservations.map((item) => (
             <article className="finance-partner-row" key={item.id}>
               <div><strong>{item.organization_equipment_inventory?.equipment_catalog?.name || 'تجهیز'} · {item.organization_equipment_inventory?.asset_tag || ''}</strong><small>{date(item.starts_at)} تا {date(item.ends_at)} · {organizationNames.get(item.organization_equipment_inventory?.organization_id) || 'سازمان'}</small></div>
-              <span className="finance-state">{item.status}</span>
+              {item.status === 'requested' ? <form action={reviewEquipmentReservation} className="order-ops-form"><input type="hidden" name="reservationId" value={item.id}/><button className="tab" type="submit" name="decision" value="approved">تأیید رزرو</button><button className="tab" type="submit" name="decision" value="rejected">رد رزرو</button></form> : <span className="finance-state">{item.status}</span>}
             </article>
           ))}</div>
         )}
