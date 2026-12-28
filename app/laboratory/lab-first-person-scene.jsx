@@ -563,11 +563,13 @@ export default function Lab3DScene({ onSelectStation }) {
     const scale = Math.min(1, 38 / length);
     const x = dx * scale; const y = dy * scale;
     setStick({ x, y });
-    touchMoveRef.current = { x: x / 38, y: -y / 38 };
+    touchMoveRef.current.x = x / 38;
+    touchMoveRef.current.y = -y / 38;
   }
   function stopStick() {
     setStick({ x: 0, y: 0 });
-    touchMoveRef.current = { x: 0, y: 0 };
+    touchMoveRef.current.x = 0;
+    touchMoveRef.current.y = 0;
   }
   function enterLab() {
     const canvas = mountRef.current?.querySelector('canvas');
