@@ -830,7 +830,18 @@ export default function Lab3DScene({ onSelectStation, environment = null }) {
           nextGroup.add(model);
         },
         undefined,
-        (loadError) => console.warn('Adaptive laboratory model unavailable; keeping the procedural fallback:', asset.file, loadError)
+        (loadError) => {
+          console.warn('Adaptive laboratory model unavailable; using the procedural equipment fallback:', asset.file, loadError);
+          if (cancelled) return;
+          const fallback = buildAdaptiveEquipmentGroup({ ...environment, equipment: [label] });
+          const item = fallback.children[0];
+          if (item) {
+            item.position.x = x;
+            item.userData = { ...item.userData, pickable: true, label, station: environment.stationKey || 'bench' };
+            nextGroup.add(item);
+          }
+          fallback.clear();
+        }
       );
     });
 
