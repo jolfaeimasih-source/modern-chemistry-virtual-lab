@@ -6,12 +6,13 @@ The authenticated laboratory workspace is available at `/laboratory` for eligibl
 
 - Mouse-look through browser Pointer Lock and WASD movement.
 - Walkable laboratory room with bounded movement and basic workstation collision.
-- Physically based materials, glass-like beakers and reagent bottles, analytical instrument props, fume hood, storage, sink, tiled floor, lighting and shadows.
+- Physically based materials, glass-like beakers and reagent bottles, analytical instrument props, storage, sink, tiled floor, lighting and shadows.
+- A real, pinned GLB fume-hood model is loaded at runtime from Tevy (4,778 triangles, 752 KB, CC0 1.0); a procedural fallback remains if the asset host is unavailable.
 - Aim at a supported object and press `E` (or click while pointer lock is active) to pick up a beaker/reagent bottle; press `E` again to place it in front of the user.
 - Aim at a workstation prop to select the corresponding station in the side panel.
 - Press `Esc` to release mouse control.
 
-The current room and props are procedurally assembled geometry with PBR materials. This is an interaction and navigation prototype, **not yet a photorealistic asset-complete laboratory**. The next visual quality step is adding optimized, properly licensed GLB models and PBR texture sets for real benches, hoods, glassware and instruments.
+The room is a hybrid: most furniture and props are still procedural PBR geometry, while the fume hood is a real CC0 GLB asset. This is an interaction and navigation prototype, **not yet a photorealistic asset-complete laboratory**. The next visual quality step is replacing the remaining procedural benches, glassware and analytical instruments with optimized, properly licensed GLB models and adding matching PBR texture sets.
 
 ## Scientific and safety boundaries
 
@@ -33,3 +34,8 @@ The existing local guide endpoint remains separate from the 3D runtime. It is a 
 - DWSIM — planned reference/desktop process-simulation tool; no automatic browser integration is claimed.
 
 No paid AI agent, hosted 3D subscription, production deployment, database migration or production-data change is part of this prototype.
+
+
+## Third-party 3D asset attribution
+
+- Tevy, **Fume Hood**, pinned v1 LOD0 GLB: https://tevy.dev/models/fume-hood/v1/lod0.glb — CC0 1.0, 4,778 triangles, 752 KB. The asset is loaded from its pinned public URL at runtime; if the host is unavailable, the procedural hood remains visible.
