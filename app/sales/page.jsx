@@ -14,7 +14,7 @@ export default async function SalesWorkspacePage() {
   const [contactsResult, opportunitiesResult, activitiesResult] = await Promise.all([
     supabase.from('crm_contacts').select('id,full_name,company_name,phone,email,contact_type,lifecycle_stage,created_at').order('updated_at', { ascending: false }).limit(50),
     supabase.from('crm_opportunities').select('id,title,stage,estimated_value,currency,probability,expected_close_on,crm_contacts(full_name,company_name)').order('updated_at', { ascending: false }).limit(30),
-    supabase.from('crm_activities').select('id,subject,activity_type,status,due_at,interaction_at,details,outcome,offered_items,recurrence_interval_days,crm_contacts(full_name)').order('due_at', { ascending: true }).limit(30),
+    supabase.from('crm_activities').select('id,subject,activity_type,status,due_at,interaction_at,details,outcome,offered_items,recurrence_interval_days,crm_contacts(full_name)').order('created_at', { ascending: false }).limit(100),
   ]);
   const contacts = contactsResult.data ?? [];
   const opportunities = opportunitiesResult.data ?? [];
@@ -64,6 +64,16 @@ export default async function SalesWorkspacePage() {
                 <form action={updateCrmContactStage} className="order-ops-form"><input type="hidden" name="contactId" value={contact.id} /><select name="stage" defaultValue={contact.lifecycle_stage}>{Object.entries(stageLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select><button className="tab" type="submit">به‌روزرسانی مرحله</button></form>
               </div>
               <span className="finance-state">{stageLabels[contact.lifecycle_stage] || contact.lifecycle_stage}</span>
+              <details className="workspace-dropdown">
+                <summary>مشاهده سوابق ارتباط با این مشتری ({number(activities.filter((entry) => entry.contact_id === contact.id).length)})</summary>
+                <div className="workspace-dropdown-content">
+                  {activities.filter((entry) => entry.contact_id === contact.id).length ? activities.filter((entry) => entry.contact_id === contact.id).map((entry) => (
+                    <div className="workspace-tool-row" key={entry.id}>
+                      <span className="workspace-tool-copy"><strong>{entry.subject}</strong><small>{date(entry.interaction_at)} · {entry.activity_type} · {entry.status === 'completed' ? 'انجام‌شده' : 'در انتظار'}</small><small>{entry.details || ''}</small><small>{entry.outcome ? 'نتیجه: ' + entry.outcome : ''} {entry.offered_items ? ' | ارائه‌شده: ' + entry.offered_items : ''}</small></span>
+                    </div>
+                  )) : <p className="finance-empty">هنوز سابقه ارتباطی برای این مشتری ثبت نشده است.</p>}
+                </div>
+              </details>
             </article>
           ))}</div>
         )}
