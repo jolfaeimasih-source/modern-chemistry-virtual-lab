@@ -5,13 +5,11 @@ import { redirect } from 'next/navigation';
 import { requireUser } from '../../lib/auth/guards';
 import { createClient } from '../../lib/supabase/server';
 
-const allowedRoles = ['sales','billing_manager','owner','org_admin','lab_manager','researcher','teacher','student','staff','viewer'];
 const read = (formData, key, max=2000) => String(formData.get(key) || '').trim().slice(0,max);
 const uuid = (value) => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 
 async function authorizedUser() {
   const claims = await requireUser();
-  if (!allowedRoles.includes(claims.app_metadata?.role)) redirect('/workspace');
   return claims;
 }
 
