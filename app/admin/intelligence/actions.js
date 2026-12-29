@@ -259,20 +259,20 @@ export async function runMarketDiscoveryWorker() {
   await requireRole(['admin']);
   const supabase = await createClient();
 
-  let data;
+  let result;
   try {
-    const result = await supabase.functions.invoke('market-discovery-worker', { body: {} });
-    if (result.error) {
-      const status = result.error.context?.status;
-      redirect(status === 404
-        ? '/admin/intelligence?worker_error=unavailable'
-        : '/admin/intelligence?worker_error=failed');
-    }
-    data = result.data;
+    result = await supabase.functions.invoke('market-discovery-worker', { body: {} });
   } catch {
     redirect('/admin/intelligence?worker_error=unavailable');
   }
 
+  if (result.error) {
+    const status = result.error.context?.status;
+    redirect(status === 404
+      ? '/admin/intelligence?worker_error=unavailable'
+      : '/admin/intelligence?worker_error=failed');
+  }
+  const data = result.data;
   if (!data || data.ok !== true) {
     redirect('/admin/intelligence?worker_error=failed');
   }
