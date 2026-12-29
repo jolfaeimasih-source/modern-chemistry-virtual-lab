@@ -124,13 +124,16 @@ export default function LocalQwenReportProcessor({ reportId, preferredModel }) {
       setMessage('پیش‌نویس هوشمند آماده بررسی است. هنوز هیچ مخاطب یا فعالیتی بدون تأیید انسانی به CRM منتقل نشده است.');
     } catch (error) {
       const code = error?.code || (error?.name === 'AbortError' ? 'ollama_timeout' : 'ollama_unavailable');
-      const friendly = code === 'ollama_model_missing'
-        ? error.message
-        : code === 'ollama_invalid_json'
-          ? error.message
-          : code === 'ollama_timeout'
-            ? 'پردازش بیش از پنج دقیقه طول کشید و متوقف شد. می‌توانید دوباره تلاش کنید.'
-            : 'اتصال به Ollama برقرار نشد. مطمئن شوید Ollama روی همین دستگاه اجراست؛ اگر مرورگر برای دسترسی به شبکه محلی اجازه خواست، آن را تأیید کنید.';
+      const serverMessage = String(error?.message || '');
+      const friendly = serverMessage.includes('already being processed')
+        ? 'این گزارش هم‌اکنون روی دستگاه دیگری در حال پردازش است. کمی بعد دوباره بررسی کنید.'
+        : serverMessage.includes('Only the report author')
+          ? 'فقط کارشناس ثبت‌کننده گزارش یا مدیر فروش می‌تواند آن را پردازش کند.'
+          : code === 'ollama_model_missing' || code === 'ollama_invalid_json'
+            ? error.message
+            : code === 'ollama_timeout'
+              ? 'پردازش بیش از پنج دقیقه طول کشید و متوقف شد. می‌توانید دوباره تلاش کنید.'
+              : 'اتصال به Ollama برقرار نشد. مطمئن شوید Ollama روی همین دستگاه اجراست؛ اگر مرورگر برای دسترسی به شبکه محلی اجازه خواست، آن را تأیید کنید.';
       if (claimed?.id && claimed?.run_id) {
         try {
           await completeCrmDailyReportLocalAi({
