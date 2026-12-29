@@ -36,6 +36,9 @@ test("market scoring is bounded and explains its evidence matches", () => {
   assert.ok(result.matchedCategories.includes("مواد شیمیایی"));
   assert.equal(result.verificationStatus, "unverified");
   assert.ok(result.reasons.length >= 2);
+  assert.equal(result.fitLevel, "high");
+  assert.ok(result.potentialNeeds.includes("مواد شیمیایی"));
+  assert.match(result.recommendedNextStep, /راستی‌آزمایی|تطبیق|هویت/);
 });
 
 test("discovery query is built from task inputs and capped", () => {
