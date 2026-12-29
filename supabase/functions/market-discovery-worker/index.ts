@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { allowedHttpsUrl, buildDiscoveryQueries, buildSearxngSearchUrl, normalizeSearxngResults, scoreSearchEvidence, sourceHost } from "../_shared/market-discovery.mjs";
+import { allowedHttpsUrl, buildDiscoveryQueries, normalizeSearxngResults, scoreSearchEvidence, sourceHost } from "../_shared/market-discovery.mjs";
 
 const json = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
@@ -31,14 +31,20 @@ async function database(path: string, serviceKey: string, init: RequestInit = {}
   return payload;
 }
 
-async function searchSearxng(query: string, countryCode: string, baseUrl: string, count: number) {
-  const url = buildSearxngSearchUrl(baseUrl, query, countryCode);
+async function searchMarketWorker(query: string, host: string, endpoint: string, count: number) {
+  const url = new URL(endpoint);
+  if (url.protocol !== "https:" || url.hostname !== "modern-chemistry-market-search.jolfaeimasih.workers.dev" || url.username || url.password || url.search || url.hash) {
+    throw new Error("market_search_worker_url_invalid");
+  }
   const response = await fetch(url, {
-    headers: { Accept: "application/json" },
+    method: "POST",
+    headers: { "content-type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ host, query, count }),
     signal: AbortSignal.timeout(20000),
   });
   if (!response.ok) throw new Error(`search_provider_http_${response.status}`);
   const payload = await response.json();
+  if (payload?.ok !== true) throw new Error("search_provider_response_invalid");
   return normalizeSearxngResults(payload).slice(0, count);
 }
 
@@ -66,14 +72,15 @@ Deno.serve(async (req: Request) => {
   }
 
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SECRET_KEY") ?? "";
-  const searxngBaseUrl = Deno.env.get("SEARXNG_BASE_URL") ?? "";
-  if (!Deno.env.get("SUPABASE_URL") || !serviceKey || !searxngBaseUrl) {
-    return json({ ok: false, error: "worker_configuration_incomplete", required: ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "SEARXNG_BASE_URL", "MARKET_DISCOVERY_WORKER_SECRET"] }, 503);
+  const marketSearchWorkerUrl = Deno.env.get("MARKET_SEARCH_WORKER_URL") ?? "";
+  if (!Deno.env.get("SUPABASE_URL") || !serviceKey || !marketSearchWorkerUrl) {
+    return json({ ok: false, error: "worker_configuration_incomplete", required: ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "MARKET_SEARCH_WORKER_URL", "MARKET_DISCOVERY_WORKER_SECRET"] }, 503);
   }
   try {
-    buildSearxngSearchUrl(searxngBaseUrl, "configuration-check", "IR");
+    const endpoint = new URL(marketSearchWorkerUrl);
+    if (endpoint.protocol !== "https:" || endpoint.hostname !== "modern-chemistry-market-search.jolfaeimasih.workers.dev" || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) throw new Error("invalid");
   } catch {
-    return json({ ok: false, error: "searxng_base_url_invalid" }, 503);
+    return json({ ok: false, error: "market_search_worker_url_invalid" }, 503);
   }
 
   let task: any;
@@ -123,7 +130,7 @@ Deno.serve(async (req: Request) => {
       if (!host) continue;
       for (const query of queries) {
         if (saved.length >= maxResults) break;
-        const results = await searchSearxng(`site:${host} ${query}`, countryCode, searxngBaseUrl, Math.min(20, maxResults - saved.length));
+        const results = await searchMarketWorker(query, host, marketSearchWorkerUrl, Math.min(20, maxResults - saved.length));
         for (const result of results) {
           if (saved.length >= maxResults) break;
           const safeUrl = allowedHttpsUrl(result?.url, [host]);
@@ -180,7 +187,7 @@ Deno.serve(async (req: Request) => {
               snippet,
               relevance_score: score.confidence,
               evidence_metadata: {
-                search_provider: "searxng",
+                search_provider: "cloudflare_duckduckgo",
                 matched_keywords: score.matchedKeywords,
                 matched_product_categories: score.matchedCategories,
                 source_trust_weight: Number(source.trust_weight ?? 0.5),
