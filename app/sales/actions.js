@@ -65,6 +65,8 @@ export async function createCrmActivity(formData) {
   if (![0,1,3,7,14,30,90].includes(recurrenceDays)) throw new Error('بازه تکرار یادآوری معتبر نیست.');
   if (recurrenceDays > 0 && !dueRaw) throw new Error('برای یادآوری دوره‌ای باید موعد بعدی تعیین شود.');
   const supabase = await createClient();
+  const { data: actorProfile } = await supabase.from('profiles').select('full_name').eq('id', claims.sub).maybeSingle();
+  const actorName = actorProfile?.full_name || 'کارشناس فروش';
   const { error } = await supabase.from('crm_activities').insert({
     contact_id: contactId,
     activity_type: value(formData, 'activityType', 20) || 'call',
@@ -79,6 +81,8 @@ export async function createCrmActivity(formData) {
     completed_at: status === 'completed' ? new Date().toISOString() : null,
     assigned_to: claims.sub,
     created_by: claims.sub,
+    assigned_to_name: actorName,
+    created_by_name: actorName,
   });
   if (error) throw new Error(error.message);
   revalidatePath('/sales');
@@ -101,7 +105,7 @@ export async function completeCrmActivity(formData) {
   const activityId = value(formData, 'activityId', 50);
   if (!activityId) throw new Error('شناسه پیگیری معتبر نیست.');
   const supabase = await createClient();
-  const { data: current, error: readError } = await supabase.from('crm_activities').select('id,contact_id,opportunity_id,subject,details,outcome,offered_items,recurrence_interval_days,assigned_to').eq('id', activityId).single();
+  const { data: current, error: readError } = await supabase.from('crm_activities').select('id,contact_id,opportunity_id,subject,details,outcome,offered_items,recurrence_interval_days,assigned_to,assigned_to_name,created_by_name').eq('id', activityId).single();
   if (readError) throw new Error(readError.message);
   const now = new Date();
   const { error } = await supabase.from('crm_activities').update({ status: 'completed', completed_at: now.toISOString(), interaction_at: now.toISOString(), updated_at: now.toISOString() }).eq('id', activityId);
@@ -112,7 +116,7 @@ export async function completeCrmActivity(formData) {
       activity_type: 'task', subject: 'پیگیری دوره‌ای: ' + current.subject,
       details: current.details, outcome: current.outcome, offered_items: current.offered_items,
       due_at: nextDue.toISOString(), recurrence_interval_days: current.recurrence_interval_days,
-      assigned_to: current.assigned_to, created_by: claims.sub, status: 'pending'
+      assigned_to: current.assigned_to, created_by: claims.sub, assigned_to_name: current.assigned_to_name, created_by_name: current.created_by_name, status: 'pending'
     });
     if (nextError) throw new Error(nextError.message);
   }

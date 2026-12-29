@@ -24,6 +24,7 @@ const notices = {
   ollama_unavailable: 'موتور Ollama در دسترس نیست یا زمان پاسخ‌گویی تمام شد. موتور محلی را اجرا و دوباره تلاش کنید.',
   ollama_empty_response: 'مدل محلی پاسخ متنی برنگرداند.',
   finish: 'پاسخ مدل دریافت شد، اما ثبت نتیجه در پایگاه داده کامل نشد.',
+  report_sync: 'پاسخ مدل دریافت شد، اما خلاصه‌سازی گزارش روزانه به پرونده CRM متصل نشد.',
   url: 'نشانی منبع باید یک URL معتبر HTTPS باشد.',
   source_invalid: 'اطلاعات منبع معتبر نیست.',
   save: 'ذخیره منبع انجام نشد؛ دسترسی و ساختار دیتابیس را بررسی کنید.',
@@ -40,7 +41,7 @@ export default async function IntelligencePage({ searchParams }) {
   const supabase = await createClient();
   const [agents, tasks, approvals, research, runs, taskRuns, sources] = await Promise.all([
     supabase.from('ai_agents').select('slug,display_name,category,description,enabled,autonomy_level').order('category'),
-    supabase.from('ai_tasks').select('id,status,title,priority,created_at,result_payload').order('created_at', { ascending: false }).limit(8),
+    supabase.from('ai_tasks').select('id,status,title,priority,created_at,result_payload,task_type').order('created_at', { ascending: false }).limit(25),
     supabase.from('ai_approvals').select('id,task_id,action_type,summary,details,status,created_at,expires_at,reviewed_at').order('created_at', { ascending: false }).limit(8),
     supabase.from('ai_market_research').select('id', { count: 'exact', head: true }),
     supabase.from('ai_agent_runs').select('id', { count: 'exact', head: true }),
@@ -205,6 +206,7 @@ export default async function IntelligencePage({ searchParams }) {
               <div>
                 <strong>{item.title}</strong>
                 <small>{new Date(item.created_at).toLocaleString('fa-IR')} · اولویت {item.priority}</small>
+                {item.task_type === 'crm_sales_daily_report_parse' ? <small>گزارش روزانه فروش · خلاصه‌سازی و استخراج پیش‌نویس با نیاز به تأیید کارشناس</small> : null}
                 {item.status === 'succeeded' && item.result_payload?.text && <p className="intelligence-task-result">{item.result_payload.text}</p>}
                 {failure && <p className="intelligence-notice">خطا: {failure.error_message || failure.error_code}</p>}
                 {item.status === 'queued' && <form action={processLocalIntelligenceTask}><input type="hidden" name="task_id" value={item.id} /><button type="submit" className="button-primary">پردازش محلی با Qwen</button></form>}
