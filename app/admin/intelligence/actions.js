@@ -215,7 +215,7 @@ export async function processLocalIntelligenceTask(formData) {
           outcome: clean(entry?.outcome, 1000),
           next_action: clean(entry?.next_action, 1000),
           follow_up_hint: clean(entry?.follow_up_hint, 300),
-          follow_up_date: /^\\d{4}-\\d{2}-\\d{2}$/.test(String(entry?.follow_up_date || '')) ? entry.follow_up_date : null,
+          follow_up_date: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(entry?.follow_up_date || '')) ? entry.follow_up_date : null,
           confidence: Number.isFinite(Number(entry?.confidence)) ? Math.max(0, Math.min(1, Number(entry.confidence))) : null,
         }))
       : [];
