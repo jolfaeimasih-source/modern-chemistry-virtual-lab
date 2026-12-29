@@ -89,4 +89,4 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check market discovery Edge Function
-        run: deno check supabase/functions/market-discovery-worker/index.ts
+        run: deno check --node-modules-dir=auto supabase/functions/market-discovery-worker/index.ts
