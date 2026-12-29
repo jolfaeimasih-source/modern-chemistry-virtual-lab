@@ -10,6 +10,15 @@
 4. صفحه گزارش روزانه فروش را در همان رایانه باز کنید و روی «پردازش با Qwen روی این دستگاه» بزنید.
 5. اگر Chrome یا Edge برای دسترسی Loopback / برنامه‌های روی این دستگاه اجازه خواست، آن را تأیید کنید. اگر قبلاً مسدود کرده‌اید، از Site settings دامنه آزمایشگاه، دسترسی Local network یا Loopback را روی Allow بگذارید.
 
+## سازگاری مرورگر و شبکه محلی
+
+- این اتصال از HTTPS سایت به `http://127.0.0.1:11434` می‌رود؛ مرورگر باید اجازه `loopback-network` را از کاربر بگیرد و درخواست را با `targetAddressSpace: 'loopback'` و CORS ارسال کند.
+- این قابلیت در Chrome 145 و Edge 145 به بعد پشتیبانی شده است. در مرورگرهای فاقد Local Network Access، ممکن است اتصال از صفحه Production مسدود شود؛ در آن حالت از Chrome/Edge به‌روز استفاده کنید یا برنامه و Ollama را هر دو به‌صورت محلی اجرا کنید.
+- درخواست به Ollama فقط پس از کلیک صریح کاربر آغاز می‌شود. هیچ درخواست Loopback خودکاری هنگام بازشدن صفحه اجرا نمی‌شود.
+- از فعال‌کردن دسترسی گسترده یا `OLLAMA_ORIGINS=*` خودداری کنید؛ فقط originهای موردنیاز پروژه مجاز باشند.
+
+مرجع فنی: [Chrome Local Network Access](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access) و [MDN Local network access](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Local_network_access).
+
 ## امنیت و کنترل
 
 - از `OLLAMA_ORIGINS=*` استفاده نکنید؛ API محلی Ollama احراز هویت ندارد.
