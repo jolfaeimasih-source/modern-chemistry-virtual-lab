@@ -429,3 +429,95 @@ grant execute on function public.approve_crm_daily_report(uuid) to authenticated
 
 comment on table public.crm_daily_report_activities is
   'Idempotent links from a reviewed daily report to the CRM interaction and follow-up activities it created.';
+
+
+create or replace function private.retry_crm_daily_report_ai(target_report_id uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  actor uuid := auth.uid();
+  actor_role text := auth.jwt() -> 'app_metadata' ->> 'role';
+  report_row public.crm_daily_reports%rowtype;
+  agent_enabled boolean := false;
+  task_id uuid;
+begin
+  if actor is null or actor_role is null or actor_role not in ('admin','sales_manager','sales') then
+    raise exception using errcode = '42501', message = 'Sales CRM access required';
+  end if;
+
+  select * into report_row
+  from public.crm_daily_reports
+  where id = target_report_id
+  for update;
+
+  if not found then
+    raise exception using errcode = 'P0002', message = 'Daily report not found';
+  end if;
+  if actor_role = 'sales' and report_row.author_id <> actor then
+    raise exception using errcode = '42501', message = 'Only the report author or a sales manager can retry it';
+  end if;
+  if report_row.processing_status not in ('failed','awaiting_ai') then
+    raise exception using errcode = '22023', message = 'Only reports waiting for AI or with a failed AI run can be retried';
+  end if;
+
+  select a.enabled into agent_enabled
+  from public.ai_agents a where a.slug = 'sales_intelligence';
+
+  if not coalesce(agent_enabled,false) then
+    update public.crm_daily_reports
+      set processing_status = 'awaiting_ai', updated_at = now()
+      where id = target_report_id;
+    return null;
+  end if;
+
+  insert into public.ai_tasks (
+    requested_by, assigned_agent, task_type, title, description,
+    status, priority, input_payload, requires_approval
+  ) values (
+    actor, 'sales_intelligence', 'crm_sales_daily_report_parse',
+    'تحلیل مجدد گزارش روزانه فروش · ' || to_char(report_row.report_date,'YYYY-MM-DD'),
+    'بازپردازش گزارش خام فروش با هوش مرکزی؛ خروجی صرفاً پیش‌نویس و نیازمند تأیید انسانی است.',
+    'queued', 3,
+    jsonb_build_object(
+      'report_id', report_row.id,
+      'report_date', report_row.report_date,
+      'report_text', report_row.raw_report,
+      'output_schema', 'crm_sales_daily_report_v1',
+      'must_not_create_contacts_or_activities', true
+    ),
+    false
+  ) returning id into task_id;
+
+  update public.crm_daily_reports
+    set ai_task_id = task_id, processing_status = 'queued',
+        ai_summary = null, ai_output = '{}'::jsonb, updated_at = now()
+    where id = target_report_id;
+
+  insert into public.ai_audit_logs (
+    actor_type, actor_user_id, action, entity_type, entity_id, outcome, summary, metadata
+  ) values (
+    'user', actor, 'crm_daily_report_ai_retried', 'crm_daily_report',
+    target_report_id::text, 'success', 'Daily sales report was queued for AI reprocessing.',
+    jsonb_build_object('ai_task_id',task_id)
+  );
+
+  return task_id;
+end;
+$function$;
+
+revoke all on function private.retry_crm_daily_report_ai(uuid) from public;
+grant execute on function private.retry_crm_daily_report_ai(uuid) to authenticated;
+
+create or replace function public.retry_crm_daily_report_ai(target_report_id uuid)
+returns uuid
+language sql
+set search_path = ''
+as $function$
+  select private.retry_crm_daily_report_ai(target_report_id);
+$function$;
+
+revoke all on function public.retry_crm_daily_report_ai(uuid) from public, anon;
+grant execute on function public.retry_crm_daily_report_ai(uuid) to authenticated;
