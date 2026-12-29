@@ -139,7 +139,7 @@ Deno.serve(async (req: Request) => {
       if (!host) continue;
       for (const query of queries) {
         if (saved.length >= maxResults) break;
-        const results = await searchMarketWorker(query, host, marketSearchWorkerUrl, Math.min(20, maxResults - saved.length), countryCode, segment, region);
+        const results = await searchMarketWorker(query, host, marketSearchWorkerUrl, Math.min(100, maxResults - saved.length), countryCode, segment, region);
         for (const result of results) {
           if (saved.length >= maxResults) break;
           const safeUrl = allowedHttpsUrl(result?.url, [host]);
