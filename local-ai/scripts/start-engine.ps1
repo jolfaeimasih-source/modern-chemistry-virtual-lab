@@ -86,12 +86,15 @@ if (-not (Test-OllamaBrowserOrigin 'https://modern-chemistry-virtual-lab.jolfaei
 
 $tags = Invoke-RestMethod 'http://127.0.0.1:11434/api/tags' -TimeoutSec 10
 $names = @($tags.models | ForEach-Object { if ($_.name) { $_.name } else { $_.model } })
-$modelPresent = $names -contains $model
-if (-not $modelPresent -and $model.EndsWith(':latest')) {
-  $modelPresent = $names -contains $model.Substring(0, $model.Length - 7)
+$candidates = @($model)
+if ($model.EndsWith(':latest')) { $candidates += $model.Substring(0, $model.Length - 7) }
+$candidates += @('qwen3.5-4b-local:latest','qwen3.5-4b-local','qwen3.5-4b-cpu','qwen3-vl:2b')
+$selectedModel = $candidates | Where-Object { $names -contains $_ } | Select-Object -First 1
+if (-not $selectedModel -and -not $AllowMissingModel) {
+  throw "Ollama is running, but no supported local Qwen model is installed. No model was downloaded."
 }
-if (-not $modelPresent -and -not $AllowMissingModel) {
-  throw "Ollama is running, but model '$model' is not installed. No model was downloaded."
+if ($selectedModel) {
+  Write-Host "Available local Qwen model: $selectedModel"
 }
 $modelFiles = @(Get-ChildItem -LiteralPath $models -File -Recurse -ErrorAction SilentlyContinue)
 if ($modelFiles.Count -gt 0) {
