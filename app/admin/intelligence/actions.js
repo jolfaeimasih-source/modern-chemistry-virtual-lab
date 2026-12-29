@@ -259,7 +259,7 @@ export async function runMarketDiscoveryWorker() {
   await requireRole(['admin']);
   const supabase = await createClient();
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError || !sessionData.session?.access_token) {
+  if (sessionError || !sessionData?.session?.access_token) {
     redirect('/admin/intelligence?worker_error=unauthorized');
   }
 
