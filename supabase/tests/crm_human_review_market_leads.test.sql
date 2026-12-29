@@ -1,5 +1,5 @@
 begin;
-select plan(16);
+select plan(18);
 select has_column('public','ai_market_research','crm_review_status','market findings have a human review status');
 select has_column('public','ai_market_research','crm_reviewed_by','review records the responsible human');
 select has_column('public','ai_market_research','crm_contact_id','approved research links to its CRM contact');
@@ -58,6 +58,16 @@ select ok(
   has_table_privilege('authenticated','public.ai_market_sources','INSERT')
   and has_table_privilege('authenticated','public.ai_market_sources','UPDATE'),
   'authenticated source writes remain subject to the admin-only RLS policies'
+);
+select like(
+  pg_get_functiondef('private.review_market_research_lead(uuid,text,text)'::regprocedure),
+  '%pg_advisory_xact_lock%',
+  'concurrent approvals for the same organization are serialized'
+);
+select like(
+  pg_get_functiondef('private.review_market_research_lead(uuid,text,text)'::regprocedure),
+  '%Multiple matching CRM contacts require manual duplicate resolution%',
+  'ambiguous existing CRM matches are not silently linked'
 );
 select * from finish();
 rollback;
