@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(20);
 select has_column('public','ai_market_research','crm_review_status','market findings have a human review status');
 select has_column('public','ai_market_research','crm_reviewed_by','review records the responsible human');
 select has_column('public','ai_market_research','crm_contact_id','approved research links to its CRM contact');
@@ -68,6 +68,16 @@ select like(
   pg_get_functiondef('private.review_market_research_lead(uuid,text,text)'::regprocedure),
   '%Multiple matching CRM contacts require manual duplicate resolution%',
   'ambiguous existing CRM matches are not silently linked'
+);
+select like(
+  (select qual from pg_policies where schemaname='public' and tablename='ai_market_research' and policyname='Sales team reads market lead candidates'),
+  '%verification_status%',
+  'sales users only see unverified market findings'
+);
+select like(
+  pg_get_functiondef('private.review_market_research_lead(uuid,text,text)'::regprocedure),
+  '%Only unverified task-backed market findings can be converted%',
+  'the CRM conversion RPC rejects findings without an originating task or unverified status'
 );
 select * from finish();
 rollback;
