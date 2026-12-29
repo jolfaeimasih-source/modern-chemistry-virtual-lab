@@ -160,7 +160,7 @@ export default {
         segment,
         results,
       };
-      const cacheSeconds = host === "ror.org" ? 86400 : 21600;
+      const cacheSeconds = 86400;
       ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(payload), {
         headers: { "content-type": "application/json", "cache-control": "max-age=" + cacheSeconds },
       })));
