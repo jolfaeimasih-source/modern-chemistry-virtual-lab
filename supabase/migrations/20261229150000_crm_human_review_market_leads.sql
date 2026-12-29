@@ -36,6 +36,7 @@ declare
   actor_role text := auth.jwt()->'app_metadata'->>'role';
   research_row public.ai_market_research%rowtype;
   contact_row_id uuid;
+  matching_contacts integer;
   clean_name text;
 begin
   if actor_id is null or actor_role is null or actor_role not in ('admin','sales_manager','sales') then
@@ -60,14 +61,25 @@ begin
   if decision = 'approved' then
     clean_name := left(coalesce(nullif(trim(research_row.entity_name), ''), 'سرنخ بازار'), 160);
 
-    select c.id into contact_row_id
+    perform pg_advisory_xact_lock(hashtextextended(lower(clean_name), 0));
+
+    select count(*)::integer into matching_contacts
     from public.crm_contacts c
     where lower(coalesce(c.company_name, '')) = lower(clean_name)
-       or lower(c.full_name) = lower(clean_name)
-    order by c.created_at asc
-    limit 1;
+       or lower(c.full_name) = lower(clean_name);
 
-    if contact_row_id is null then
+    if matching_contacts > 1 then
+      raise exception using errcode = '23505', message = 'Multiple matching CRM contacts require manual duplicate resolution';
+    elsif matching_contacts = 1 then
+      select c.id into contact_row_id
+      from public.crm_contacts c
+      where lower(coalesce(c.company_name, '')) = lower(clean_name)
+         or lower(c.full_name) = lower(clean_name)
+      order by c.created_at asc
+      limit 1;
+    end if;
+
+    if matching_contacts = 0 then
       insert into public.crm_contacts (
         contact_type, company_name, full_name, source, lifecycle_stage,
         assigned_to, notes, created_by
