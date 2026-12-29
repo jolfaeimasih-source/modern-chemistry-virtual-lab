@@ -126,7 +126,7 @@ begin
     task_row.id, 'market_intelligence', 'running',
     jsonb_build_object('task_type', task_row.task_type, 'title', task_row.title,
       'description', task_row.description, 'input_payload', task_row.input_payload),
-    now(), 'open_data', 'ror-openalex-v2'
+    now(), 'open_data', 'ror-v2'
   ) returning id into run_id;
 
   insert into public.ai_audit_logs (
