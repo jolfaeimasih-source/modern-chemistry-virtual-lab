@@ -1,5 +1,5 @@
 begin;
-select plan(12);
+select plan(16);
 select has_column('public','ai_market_research','crm_review_status','market findings have a human review status');
 select has_column('public','ai_market_research','crm_reviewed_by','review records the responsible human');
 select has_column('public','ai_market_research','crm_contact_id','approved research links to its CRM contact');
@@ -38,6 +38,26 @@ select like(
   pg_get_functiondef('private.review_market_research_lead(uuid,text,text)'::regprocedure),
   '%decision is null%',
   'null review decisions are explicitly rejected'
+);
+select ok(
+  not has_table_privilege('anon','public.ai_market_sources','SELECT')
+  and not has_table_privilege('anon','public.ai_market_evidence','SELECT'),
+  'anonymous users have no table-level read access to market sources or evidence'
+);
+select ok(
+  not has_table_privilege('authenticated','public.ai_market_evidence','INSERT')
+  and has_table_privilege('authenticated','public.ai_market_evidence','SELECT'),
+  'authenticated users can read but cannot write market evidence'
+);
+select ok(
+  has_table_privilege('service_role','public.ai_market_sources','SELECT')
+  and has_table_privilege('service_role','public.ai_market_evidence','INSERT'),
+  'worker service role retains required source and evidence access'
+);
+select ok(
+  has_table_privilege('authenticated','public.ai_market_sources','INSERT')
+  and has_table_privilege('authenticated','public.ai_market_sources','UPDATE'),
+  'authenticated source writes remain subject to the admin-only RLS policies'
 );
 select * from finish();
 rollback;
