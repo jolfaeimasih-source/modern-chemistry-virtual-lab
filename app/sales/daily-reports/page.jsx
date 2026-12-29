@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { requireRole } from '../../../lib/auth/guards';
 import { createClient } from '../../../lib/supabase/server';
 import { createCrmDailyReport, approveCrmDailyReport, retryCrmDailyReportAi } from './actions';
+import LocalQwenReportProcessor from './local-qwen-processor';
 
 const statusLabels = {
   captured: 'ثبت‌شده',
@@ -52,7 +53,7 @@ export default async function SalesDailyReportsPage({ searchParams }) {
           <div className="finance-contract-wide"><button className="submit" type="submit">ثبت گزارش روزانه</button></div>
         </form>
         <p className="finance-notice">نام مشتری، شرکت، محصول، اطلاعات ردوبدل‌شده، قیمت یا پیش‌فاکتور، نتیجه مذاکره و اقدام بعدی باید فقط از متن شما استخراج شوند. سیستم بدون تأیید شما مشتری جدید یا فعالیت قطعی ایجاد نمی‌کند.</p>
-        <p className="finance-notice">تحلیل ساختاریافته از طریق عامل فروش و Qwen محلی انجام می‌شود. اگر پردازشگر محلی در دسترس نباشد، متن اصلی محفوظ می‌ماند و وضعیت گزارش در همین صفحه نمایش داده می‌شود.</p>
+        <p className="finance-notice">برای تحلیل هر گزارش می‌توانید Qwen را مستقیماً در مرورگر و روی همین دستگاه اجرا کنید. متن اصلی در سرور محفوظ می‌ماند و خروجی تا تأیید انسانی فقط پیش‌نویس است.</p>
       </section>
 
       <section className="finance-panel">
@@ -86,7 +87,8 @@ export default async function SalesDailyReportsPage({ searchParams }) {
                       </div>
                     ) : null}
                     {missing.length ? <small>اطلاعات نیازمند تکمیل: {missing.join('، ')}</small> : null}
-                    {report.processing_status === 'review_required' && interactions.length ? <form action={approveCrmDailyReport}><input type="hidden" name="reportId" value={report.id} /><button className="submit" type="submit">تأیید و ثبت در تاریخچه مشتریان و پیگیری‌ها</button></form> : null}
+                    {report.processing_status === 'review_required' ? <form action={approveCrmDailyReport}><input type="hidden" name="reportId" value={report.id} /><button className="submit" type="submit">تأیید گزارش و ثبت تعامل‌های استخراج‌شده</button></form> : null}
+                    {['captured','queued','awaiting_ai','failed'].includes(report.processing_status) ? <LocalQwenReportProcessor reportId={report.id} preferredModel={process.env.LOCAL_AI_MODEL || 'qwen3.5-4b-local:latest'} /> : null}
                     {report.processing_status === 'reviewed' ? <small>تعامل‌های تأییدشده در تاریخچه مشترک مشتریان ثبت شده‌اند.</small> : null}
                     {['failed','awaiting_ai'].includes(report.processing_status) ? <form action={retryCrmDailyReportAi}><input type="hidden" name="reportId" value={report.id} /><button className="tab" type="submit">تلاش مجدد برای خلاصه‌سازی هوشمند</button></form> : null}
                     <details className="workspace-dropdown">
