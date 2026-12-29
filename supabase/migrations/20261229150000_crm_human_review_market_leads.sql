@@ -38,10 +38,10 @@ declare
   contact_row_id uuid;
   clean_name text;
 begin
-  if actor_id is null or actor_role not in ('admin','sales_manager','sales') then
+  if actor_id is null or actor_role is null or actor_role not in ('admin','sales_manager','sales') then
     raise exception using errcode = '42501', message = 'Sales role required';
   end if;
-  if decision not in ('approved','rejected') then
+  if decision is null or decision not in ('approved','rejected') then
     raise exception using errcode = '22023', message = 'Invalid review decision';
   end if;
 
