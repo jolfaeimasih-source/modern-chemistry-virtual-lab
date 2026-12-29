@@ -228,14 +228,18 @@ begin
        or char_length(safe_output->>'summary') > 3000 then
       raise exception using errcode = '22023', message = 'Structured sales report summary is invalid';
     end if;
-    if jsonb_typeof(safe_output->'interactions') is distinct from 'array'
-       or jsonb_array_length(safe_output->'interactions') > 30 then
+    if jsonb_typeof(safe_output->'interactions') is distinct from 'array' then
       raise exception using errcode = '22023', message = 'Structured sales report interactions are invalid';
     end if;
+    if jsonb_array_length(safe_output->'interactions') > 30 then
+      raise exception using errcode = '22023', message = 'Structured sales report interactions exceed the allowed limit';
+    end if;
     if safe_output ? 'missing_information' then
-      if jsonb_typeof(safe_output->'missing_information') is distinct from 'array'
-         or jsonb_array_length(safe_output->'missing_information') > 30 then
+      if jsonb_typeof(safe_output->'missing_information') is distinct from 'array' then
         raise exception using errcode = '22023', message = 'Structured sales report missing-information list is invalid';
+      end if;
+      if jsonb_array_length(safe_output->'missing_information') > 30 then
+        raise exception using errcode = '22023', message = 'Structured sales report missing-information list exceeds the allowed limit';
       end if;
     end if;
 
