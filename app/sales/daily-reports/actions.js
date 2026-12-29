@@ -25,6 +25,11 @@ function normalizeLocalSalesReportOutput(outputText) {
     throw new Error('ساختار خروجی Qwen برای گزارش فروش معتبر نیست.');
   }
   const clean = (value, max = 1200) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+  const validDate = (value) => {
+    if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(value || ''))) return null;
+    const parsedDate = new Date(`${value}T00:00:00.000Z`);
+    return Number.isFinite(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === value ? value : null;
+  };
   const interactions = parsed.interactions.slice(0, 30).map((entry) => ({
     person_name: clean(entry?.person_name, 160) || null,
     company_name: clean(entry?.company_name, 200) || null,
@@ -37,7 +42,7 @@ function normalizeLocalSalesReportOutput(outputText) {
     outcome: clean(entry?.outcome, 1000),
     next_action: clean(entry?.next_action, 1000),
     follow_up_hint: clean(entry?.follow_up_hint, 300),
-    follow_up_date: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(entry?.follow_up_date || '')) ? entry.follow_up_date : null,
+    follow_up_date: validDate(entry?.follow_up_date),
     confidence: Number.isFinite(Number(entry?.confidence)) ? Math.max(0, Math.min(1, Number(entry.confidence))) : null,
   }));
   const missing = Array.isArray(parsed.missing_information)
