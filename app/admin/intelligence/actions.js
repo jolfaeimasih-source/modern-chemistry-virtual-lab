@@ -84,7 +84,7 @@ export async function processLocalIntelligenceTask(formData) {
   const taskId = String(formData.get('task_id') ?? '');
   if (!/^[0-9a-f-]{36}$/i.test(taskId)) redirect('/admin/intelligence?task_error=invalid');
 
-  const model = process.env.LOCAL_AI_MODEL || 'qwen3.5-4b-local';
+  const model = process.env.LOCAL_AI_MODEL || 'qwen3.5-4b-local:latest';
   let baseUrl;
   try {
     baseUrl = new URL(process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434');
