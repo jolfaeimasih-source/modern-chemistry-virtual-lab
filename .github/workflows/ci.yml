@@ -95,80 +95,32 @@ jobs:
   market-search-worker-smoke:
     runs-on: ubuntu-latest
     steps:
-      - name: Verify hosted market search worker returns real scoped results
+      - name: Verify ROR and OpenAlex live search results through Cloudflare Worker
         shell: bash
         run: |
-          response="$(curl --silent --show-error --max-time 25 -w '\n%{http_code}' \
-            -X POST "https://modern-chemistry-market-search.jolfaeimasih.workers.dev/" \
-            -H "content-type: application/json" \
-            -H "accept: application/json" \
-            --data '{"host":"labsnet.ir","query":"آزمایشگاه","count":5}')"
-          status="${response##*$'\n'}"
-          body="${response%$'\n'*}"
-          printf 'HTTP status: %s\n' "$status"
-          printf '%s\n' "$body" | jq .
-          test "$status" = "200"
-          printf '%s\n' "$body" | jq -e '
-            .ok == true and
-            (.results | type == "array") and
-            (.results | length > 0) and
-            all(.results[]; (.title | type == "string" and length > 0) and
-              (.url | type == "string" and startswith("https://") and contains("labsnet.ir")))
-          '
-
-
-  search-provider-probe:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Find a currently healthy public SearXNG JSON endpoint
-        shell: bash
-        run: |
-          curl --fail-with-body --silent --show-error --max-time 20 \
-            "https://searx.space/data/instances.json" -o /tmp/instances.json
-          mapfile -t candidates < <(jq -r '
-            .instances | to_entries
-            | map(select(.key | startswith("https://")))
-            | map(select(.value.http.status_code == 200))
-            | map(select((.value.timing.search.success_percentage // 0) >= 80))
-            | map(select((.value.timing.search.working_engines // 0) > 0))
-            | map(.key) | .[:40][]
-          ' /tmp/instances.json)
-          found=false
-          for base in "${candidates[@]}"; do
-            echo "Testing $base"
-            response="$(curl --silent --show-error --max-time 6 -G -w '\n%{http_code}' \
-              "${base%/}/search" \
-              --data-urlencode "q=chemical laboratory" \
-              --data-urlencode "format=json")" || continue
+          verify_source() {
+            local host="$1"
+            local payload="$2"
+            local provider="$3"
+            local response status body
+            response="$(curl --silent --show-error --max-time 25 -w '\n%{http_code}' \
+              -X POST "https://modern-chemistry-market-search.jolfaeimasih.workers.dev/" \
+              -H "content-type: application/json" \
+              -H "accept: application/json" \
+              --data "$payload")"
             status="${response##*$'\n'}"
             body="${response%$'\n'*}"
-            if [ "$status" = "200" ] && printf '%s' "$body" | jq -e '.results | type == "array" and length > 0' >/dev/null 2>&1; then
-              echo "JSON provider confirmed: $base"
-              printf '%s' "$body" | jq '{number_of_results, results: [.results[:3][] | {title, url}]}'
-              found=true
-              break
-            fi
-            echo "Skipped $base (HTTP $status or JSON/results unavailable)"
-          done
-          test "$found" = true
-
-
-  open-data-provider-probe:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Verify free official organization data APIs
-        shell: bash
-        run: |
-          ror="$(curl --fail-with-body --silent --show-error --max-time 12 -G \
-            "https://api.ror.org/v2/organizations" \
-            --data-urlencode "query=university" \
-            --data-urlencode "filter=country.country_code:IR")"
-          printf '%s' "$ror" | jq '{number_of_results, examples: [.items[:3][] | {name: .name, id: .id, domains: .domains}]}'
-          printf '%s' "$ror" | jq -e '.items | type == "array" and length > 0' >/dev/null
-          openalex="$(curl --fail-with-body --silent --show-error --max-time 12 -G \
-            "https://api.openalex.org/institutions" \
-            --data-urlencode "filter=country_code:IR" \
-            --data-urlencode "search=university" \
-            --data-urlencode "per-page=5")"
-          printf '%s' "$openalex" | jq '{meta: .meta, examples: [.results[:3][] | {display_name, id, homepage_url}]}'
-          printf '%s' "$openalex" | jq -e '.results | type == "array" and length > 0' >/dev/null
+            echo "Source: $host | HTTP: $status"
+            printf '%s\n' "$body" | jq .
+            test "$status" = "200"
+            printf '%s\n' "$body" | jq -e --arg provider "$provider" --arg prefix "https://$host/" '
+              .ok == true and
+              .provider == $provider and
+              (.results | type == "array" and length > 0) and
+              all(.results[]; (.title | type == "string" and length > 0) and
+                (.url | type == "string" and startswith($prefix)) and
+                (.content | type == "string" and length > 0))
+            '
+          }
+          verify_source "ror.org" '{"host":"ror.org","query":"university","country_code":"IR","segment":"universities","count":5}' "ror_api"
+          verify_source "openalex.org" '{"host":"openalex.org","query":"research","country_code":"IR","segment":"universities","count":5}' "openalex_api"
