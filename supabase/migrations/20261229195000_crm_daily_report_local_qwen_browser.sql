@@ -100,6 +100,10 @@ begin
     raise exception using errcode = '55P03', message = 'The daily report AI task could not be claimed';
   end if;
 
+  update public.crm_daily_reports
+  set processing_status = 'queued', updated_at = now()
+  where id = target_report_id and ai_task_id = task_row.id;
+
   select nullif(trim(p.full_name),'') into actor_name
   from public.profiles p where p.id = actor;
 
@@ -213,9 +217,11 @@ begin
     if nullif(trim(coalesce(safe_output->>'summary','')),'') is null
        or char_length(safe_output->>'summary') > 3000
        or jsonb_typeof(safe_output->'interactions') is distinct from 'array'
-       or jsonb_array_length(safe_output->'interactions') > 30
+       or case when jsonb_typeof(safe_output->'interactions') = 'array'
+          then jsonb_array_length(safe_output->'interactions') > 30 else false end
        or (safe_output ? 'missing_information' and jsonb_typeof(safe_output->'missing_information') is distinct from 'array')
-       or jsonb_array_length(coalesce(safe_output->'missing_information','[]'::jsonb)) > 30 then
+       or case when jsonb_typeof(safe_output->'missing_information') = 'array'
+          then jsonb_array_length(safe_output->'missing_information') > 30 else false end then
       raise exception using errcode = '22023', message = 'Structured sales report output is invalid';
     end if;
 
