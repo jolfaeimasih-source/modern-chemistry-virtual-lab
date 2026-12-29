@@ -90,3 +90,24 @@ jobs:
           deno-version: v2.x
       - name: Type-check market discovery Edge Function
         run: deno check --node-modules-dir=auto supabase/functions/market-discovery-worker/index.ts
+
+
+  market-search-worker-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify hosted market search worker returns real scoped results
+        shell: bash
+        run: |
+          response="$(curl --fail-with-body --silent --show-error --max-time 25 \
+            -X POST "https://modern-chemistry-market-search.jolfaeimasih.workers.dev/" \
+            -H "content-type: application/json" \
+            -H "accept: application/json" \
+            --data '{"host":"labsnet.ir","query":"آزمایشگاه","count":5}')"
+          printf '%s\n' "$response" | jq .
+          printf '%s\n' "$response" | jq -e '
+            .ok == true and
+            (.results | type == "array") and
+            (.results | length > 0) and
+            all(.results[]; (.title | type == "string" and length > 0) and
+              (.url | type == "string" and startswith("https://") and contains("labsnet.ir")))
+          '
