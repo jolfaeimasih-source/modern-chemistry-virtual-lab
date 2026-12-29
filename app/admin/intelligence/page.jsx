@@ -28,6 +28,7 @@ const notices = {
   source_invalid: 'اطلاعات منبع معتبر نیست.',
   save: 'ذخیره منبع انجام نشد؛ دسترسی و ساختار دیتابیس را بررسی کنید.',
   worker_config: 'تنظیمات اتصال Supabase در محیط اجرای Worker کامل نیست.',
+    worker_unauthorized: 'برای اجرای این عملیات باید با حساب مدیر وارد شوید.',
   worker_sources: 'هیچ منبع عمومی فعال و مجازی برای این کشور/بخش ثبت نشده است.',
   worker_failed: 'اجرای Worker ناموفق بود؛ وضعیت Edge Function و منبع ROR را بررسی کنید.',
   worker_unavailable: 'سرویس تحقیقات بازار در دسترس نیست.'
