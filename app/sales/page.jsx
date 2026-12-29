@@ -14,7 +14,7 @@ export default async function SalesWorkspacePage() {
   const [contactsResult, opportunitiesResult, activitiesResult, marketLeadsResult] = await Promise.all([
     supabase.from('crm_contacts').select('id,full_name,company_name,phone,email,contact_type,lifecycle_stage,created_at').order('updated_at', { ascending: false }).limit(50),
     supabase.from('crm_opportunities').select('id,title,stage,estimated_value,currency,probability,expected_close_on,crm_contacts(full_name,company_name)').order('updated_at', { ascending: false }).limit(30),
-    supabase.from('crm_activities').select('id,contact_id,subject,activity_type,status,due_at,interaction_at,details,outcome,offered_items,recurrence_interval_days,crm_contacts(full_name)').order('created_at', { ascending: false }).limit(100),
+    supabase.from('crm_activities').select('id,contact_id,subject,activity_type,status,due_at,interaction_at,details,outcome,offered_items,recurrence_interval_days,assigned_to_name,created_by_name,crm_contacts(full_name)').order('created_at', { ascending: false }).limit(100),
     supabase.from('ai_market_research').select('id,entity_name,source_name,source_url,findings,target_segment,region,confidence,demand_signals,product_categories,researched_at,crm_review_status').eq('crm_review_status', 'pending').eq('verification_status', 'unverified').not('task_id', 'is', null).order('researched_at', { ascending: false }).limit(25),
   ]);
   const contacts = contactsResult.data ?? [];
@@ -119,7 +119,7 @@ export default async function SalesWorkspacePage() {
                 <div className="workspace-dropdown-content">
                   {activities.filter((entry) => entry.contact_id === contact.id).length ? activities.filter((entry) => entry.contact_id === contact.id).map((entry) => (
                     <div className="workspace-tool-row" key={entry.id}>
-                      <span className="workspace-tool-copy"><strong>{entry.subject}</strong><small>{date(entry.interaction_at)} · {entry.activity_type} · {entry.status === 'completed' ? 'انجام‌شده' : 'در انتظار'}</small><small>{entry.details || ''}</small><small>{entry.outcome ? 'نتیجه: ' + entry.outcome : ''} {entry.offered_items ? ' | ارائه‌شده: ' + entry.offered_items : ''}</small></span>
+                      <span className="workspace-tool-copy"><strong>{entry.subject}</strong><small>{date(entry.interaction_at)} · {entry.activity_type} · {entry.status === 'completed' ? 'انجام‌شده' : 'در انتظار'}</small><small>{entry.details || ''}</small><small>کارشناس مسئول: {entry.assigned_to_name || 'نامشخص'} · ثبت‌کننده: {entry.created_by_name || 'نامشخص'}</small><small>{entry.outcome ? 'نتیجه: ' + entry.outcome : ''} {entry.offered_items ? ' | ارائه‌شده: ' + entry.offered_items : ''}</small></span>
                     </div>
                   )) : <p className="finance-empty">هنوز سابقه ارتباطی برای این مشتری ثبت نشده است.</p>}
                 </div>
@@ -172,7 +172,7 @@ export default async function SalesWorkspacePage() {
         </form>
         <div className="finance-partner-list">{activities.map((item) => (
           <article className="finance-partner-row" key={item.id}>
-            <div><strong>{item.subject}</strong><small>{item.crm_contacts?.full_name || 'مخاطب'} · {item.activity_type} · زمان ارتباط: {date(item.interaction_at)} · یادآوری: {date(item.due_at)}</small>{item.details ? <p>{item.details}</p> : null}{item.outcome ? <small>نتیجه: {item.outcome}</small> : null}{item.offered_items ? <small>ارائه‌شده: {item.offered_items}</small> : null}{item.recurrence_interval_days ? <small>تکرار: هر {number(item.recurrence_interval_days)} روز</small> : null}</div>
+            <div><strong>{item.subject}</strong><small>{item.crm_contacts?.full_name || 'مخاطب'} · {item.activity_type} · زمان ارتباط: {date(item.interaction_at)} · یادآوری: {date(item.due_at)}</small>{item.details ? <p>{item.details}</p> : null}<small>کارشناس مسئول: {item.assigned_to_name || 'نامشخص'} · ثبت‌کننده: {item.created_by_name || 'نامشخص'}</small>{item.outcome ? <small>نتیجه: {item.outcome}</small> : null}{item.offered_items ? <small>ارائه‌شده: {item.offered_items}</small> : null}{item.recurrence_interval_days ? <small>تکرار: هر {number(item.recurrence_interval_days)} روز</small> : null}</div>
             {item.status === 'pending' ? <form action={completeCrmActivity}><input type="hidden" name="activityId" value={item.id} /><button className="tab" type="submit">انجام شد</button></form> : <span className="finance-state">{item.status}</span>}
           </article>
         ))}</div>
