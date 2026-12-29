@@ -137,7 +137,7 @@ export async function processLocalIntelligenceTask(formData) {
           },
           { role: 'user', content: prompt },
         ],
-        options: { temperature: 0.2, num_predict: 900 },
+        options: { temperature: 0.2, num_predict: isSalesReport ? 1600 : 900 },
         keep_alive: '5m',
       }),
       signal: AbortSignal.timeout(300000),
