@@ -205,7 +205,8 @@ export default async function IntelligencePage({ searchParams }) {
               <div>
                 <strong>{item.title}</strong>
                 <small>{new Date(item.created_at).toLocaleString('fa-IR')} · اولویت {item.priority}</small>
-                {item.task_type === 'crm_sales_daily_report_parse' ? <small>گزارش روزانه فروش · خلاصه‌سازی و استخراج پیش‌نویس با نیاز به تأیید کارشناس</small> : null}\n                {item.status === 'succeeded' && item.result_payload?.text && <p className="intelligence-task-result">{item.result_payload.text}</p>}
+                {item.task_type === 'crm_sales_daily_report_parse' ? <small>گزارش روزانه فروش · خلاصه‌سازی و استخراج پیش‌نویس با نیاز به تأیید کارشناس</small> : null}
+                {item.status === 'succeeded' && item.result_payload?.text && <p className="intelligence-task-result">{item.result_payload.text}</p>}
                 {failure && <p className="intelligence-notice">خطا: {failure.error_message || failure.error_code}</p>}
                 {item.status === 'queued' && <form action={processLocalIntelligenceTask}><input type="hidden" name="task_id" value={item.id} /><button type="submit" className="button-primary">پردازش محلی با Qwen</button></form>}
               </div>
