@@ -143,3 +143,14 @@ jobs:
             fi
           done
           test "$found" = true
+
+
+  searx-space-instance-discovery:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect current public SearXNG instance feed
+        shell: bash
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 20 \
+            "https://searx.space/data/instances.json" -o /tmp/instances.json
+          jq '{metadata, count: (.instances | length), examples: [.instances | to_entries[:12][] | {url: .key, http: .value.http, timing: .value.timing, search: .value.search}]}' /tmp/instances.json
