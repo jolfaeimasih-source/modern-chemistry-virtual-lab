@@ -84,6 +84,47 @@ create policy "Sales managers delete CRM accounts"
 on public.crm_accounts for delete to authenticated
 using (((select auth.jwt())->'app_metadata'->>'role') in ('admin','sales_manager'));
 
+create or replace function private.attach_crm_contact_to_company_account()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  normalized text;
+  resolved_account_id uuid;
+begin
+  if new.account_id is not null or nullif(trim(new.company_name),'') is null then
+    return new;
+  end if;
+
+  normalized := lower(regexp_replace(
+    translate(trim(new.company_name), 'يىك', 'ییک'), '\s+', ' ', 'g'
+  ));
+
+  insert into public.crm_accounts(name,assigned_to,created_by)
+  values (trim(new.company_name),new.assigned_to,new.created_by)
+  on conflict (normalized_name) do nothing
+  returning id into resolved_account_id;
+
+  if resolved_account_id is null then
+    select id into resolved_account_id
+    from public.crm_accounts
+    where normalized_name = normalized;
+  end if;
+
+  new.account_id := resolved_account_id;
+  return new;
+end;
+$function$;
+
+revoke all on function private.attach_crm_contact_to_company_account() from public, anon, authenticated;
+
+drop trigger if exists crm_contacts_attach_company_account on public.crm_contacts;
+create trigger crm_contacts_attach_company_account
+before insert or update of company_name, account_id on public.crm_contacts
+for each row execute function private.attach_crm_contact_to_company_account();
+
 alter table public.crm_contacts
   add column account_id uuid references public.crm_accounts(id) on delete set null;
 create index crm_contacts_account_idx on public.crm_contacts(account_id,created_at desc)
