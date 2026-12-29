@@ -89,3 +89,43 @@ export function buildDiscoveryQueries({ keywords = [], productCategories = [], r
   const query = [segmentTerm, ...terms, String(region).slice(0, 100)].filter(Boolean).join(" ").replace(/\s+/g, " ").trim().slice(0, 600);
   return query ? [query] : [];
 }
+
+
+export function buildSearxngSearchUrl(baseUrl, query, countryCode = "IR") {
+  let base;
+  try {
+    base = new URL(baseUrl);
+  } catch {
+    throw new Error("searxng_base_url_invalid");
+  }
+  if (
+    base.protocol !== "https:" ||
+    !base.hostname ||
+    base.username ||
+    base.password ||
+    base.search ||
+    base.hash
+  ) {
+    throw new Error("searxng_base_url_invalid");
+  }
+  const prefix = base.pathname.replace(/\\/+$/g, "");
+  const endpoint = new URL(`${prefix}/search`, base.origin);
+  endpoint.searchParams.set("q", String(query).slice(0, 600));
+  endpoint.searchParams.set("format", "json");
+  endpoint.searchParams.set("language", countryCode === "IR" ? "fa-IR" : "en-US");
+  endpoint.searchParams.set("safesearch", "1");
+  return endpoint;
+}
+
+export function normalizeSearxngResults(payload) {
+  if (!Array.isArray(payload?.results)) return [];
+  return payload.results.map((item) => ({
+    url: typeof item?.url === "string" ? item.url : "",
+    title: typeof item?.title === "string" ? item.title : "",
+    description: typeof item?.content === "string"
+      ? item.content
+      : typeof item?.description === "string"
+        ? item.description
+        : "",
+  }));
+}
