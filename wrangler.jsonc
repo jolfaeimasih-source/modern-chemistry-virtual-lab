@@ -3,7 +3,9 @@
   "name": "modern-chemistry-virtual-lab",
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-12-29",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "upload_source_maps": true,
   "workers_dev": true,
   "assets": {
@@ -12,5 +14,6 @@
   },
   "observability": {
     "enabled": true
-  }
+  },
+  "previews": {}
 }
