@@ -23,8 +23,8 @@ insert into public.ai_market_sources (
   'IR',
   array['universities','laboratories','medical_labs','all'],
   0.900,
-  true,
-  'Official OpenAlex institutions API. OpenAlex metadata is CC0 and may be reused commercially. No-key API usage has a shared daily budget; worker-side caching and low request volume are required. Results are research-system institutions, not confirmed buyers.'
+  false,
+  'Official OpenAlex institutions API. OpenAlex metadata is CC0 and may be reused commercially. Disabled until a dedicated free API key is configured: the no-key shared quota returned HTTP 429 from Cloudflare egress. Results are research-system institutions, not confirmed buyers.'
 )
 on conflict (source_key) do update
 set display_name = excluded.display_name,
@@ -32,7 +32,7 @@ set display_name = excluded.display_name,
     country_code = excluded.country_code,
     target_segments = excluded.target_segments,
     trust_weight = excluded.trust_weight,
-    enabled = true,
+    enabled = case when excluded.source_key = 'openalex_institutions' then false else true end,
     source_notes = excluded.source_notes,
     updated_at = now();
 
