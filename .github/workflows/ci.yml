@@ -97,7 +97,7 @@ jobs:
   market-search-worker-smoke:
     runs-on: ubuntu-latest
     steps:
-      - name: Verify ROR and OpenAlex live search results through Cloudflare Worker
+      - name: Verify live ROR search results through Cloudflare Worker
         shell: bash
         run: |
           verify_source() {
