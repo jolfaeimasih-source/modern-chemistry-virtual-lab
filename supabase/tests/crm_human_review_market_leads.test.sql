@@ -1,5 +1,5 @@
 begin;
-select plan(10);
+select plan(12);
 select has_column('public','ai_market_research','crm_review_status','market findings have a human review status');
 select has_column('public','ai_market_research','crm_reviewed_by','review records the responsible human');
 select has_column('public','ai_market_research','crm_contact_id','approved research links to its CRM contact');
@@ -28,6 +28,16 @@ select ok(
 select ok(
   (select count(*) = 0 from public.ai_market_research where crm_review_status not in ('pending','approved','rejected')),
   'all review statuses are constrained to supported states'
+);
+select like(
+  pg_get_functiondef('private.review_market_research_lead(uuid,text,text)'::regprocedure),
+  '%actor_role is null%',
+  'missing role claims are explicitly rejected'
+);
+select like(
+  pg_get_functiondef('private.review_market_research_lead(uuid,text,text)'::regprocedure),
+  '%decision is null%',
+  'null review decisions are explicitly rejected'
 );
 select * from finish();
 rollback;
