@@ -160,6 +160,16 @@ comment on column public.crm_daily_reports.ai_output is
   'Structured AI draft; never treated as approved customer or activity data until human review.';
 
 
+-- Preserve salesperson attribution on each interaction, including when a manager approves a report.
+alter table public.crm_activities
+  add column if not exists assigned_to_name text,
+  add column if not exists created_by_name text;
+
+comment on column public.crm_activities.assigned_to_name is
+  'Display-name snapshot of the salesperson responsible for this activity.';
+comment on column public.crm_activities.created_by_name is
+  'Display-name snapshot of the user who created or approved this activity.';
+
 -- Human approval converts extracted draft interactions into the shared customer timeline.
 alter table public.crm_activities
   drop constraint if exists crm_activities_activity_type_check;
@@ -230,6 +240,7 @@ declare
   matched_contact_id uuid;
   new_activity_id uuid;
   created_count integer := 0;
+  reviewer_name text;
 begin
   if actor is null or actor_role is null or actor_role not in ('admin','sales_manager','sales') then
     raise exception using errcode = '42501', message = 'Sales CRM access required';
@@ -246,6 +257,8 @@ begin
   if actor_role = 'sales' and report_row.author_id <> actor then
     raise exception using errcode = '42501', message = 'Only the report author or a sales manager can approve it';
   end if;
+  select nullif(trim(p.full_name),'') into reviewer_name from public.profiles p where p.id = actor;
+
   if report_row.processing_status = 'reviewed' then
     select count(*) into created_count
     from public.crm_daily_report_activities where report_id = target_report_id;
@@ -324,7 +337,8 @@ begin
 
     insert into public.crm_activities (
       contact_id, activity_type, subject, details, outcome, offered_items,
-      interaction_at, status, completed_at, assigned_to, created_by
+      interaction_at, status, completed_at, assigned_to, created_by,
+      assigned_to_name, created_by_name
     ) values (
       matched_contact_id,
       interaction_type,
@@ -336,7 +350,9 @@ begin
       'completed',
       now(),
       report_row.author_id,
-      actor
+      actor,
+      report_row.author_name,
+      coalesce(reviewer_name,'مدیر فروش')
     ) returning id into new_activity_id;
 
     insert into public.crm_daily_report_activities (
@@ -358,12 +374,14 @@ begin
 
       insert into public.crm_activities (
         contact_id, activity_type, subject, details, due_at, status,
-        recurrence_interval_days, assigned_to, created_by
+        recurrence_interval_days, assigned_to, created_by,
+        assigned_to_name, created_by_name
       ) values (
         matched_contact_id, 'task',
         'پیگیری: ' || coalesce(next_action, follow_up_hint),
         case when follow_up_hint is not null then 'زمان‌بندی بیان‌شده: ' || follow_up_hint else null end,
-        follow_up_at, 'pending', null, report_row.author_id, actor
+        follow_up_at, 'pending', null, report_row.author_id, actor,
+        report_row.author_name, coalesce(reviewer_name,'مدیر فروش')
       ) returning id into new_activity_id;
 
       insert into public.crm_daily_report_activities (
