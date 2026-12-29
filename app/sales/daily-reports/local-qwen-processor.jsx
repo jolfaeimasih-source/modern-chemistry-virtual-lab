@@ -57,7 +57,7 @@ export default function LocalQwenReportProcessor({ reportId, preferredModel }) {
       }
 
       const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 300000);
+      const timeoutId = window.setTimeout(() => controller.abort(), 600000);
       let response;
       try {
         response = await fetch(`${OLLAMA_URL}/api/chat`, {
@@ -76,7 +76,7 @@ export default function LocalQwenReportProcessor({ reportId, preferredModel }) {
               },
               { role: 'user', content: buildPrompt(inputPayload) },
             ],
-            options: { temperature: 0.2, num_predict: 1600 },
+            options: { temperature: 0.2, num_predict: 1200 },
             keep_alive: '5m',
           }),
         });
@@ -132,7 +132,7 @@ export default function LocalQwenReportProcessor({ reportId, preferredModel }) {
           : code === 'ollama_model_missing' || code === 'ollama_invalid_json'
             ? error.message
             : code === 'ollama_timeout'
-              ? 'پردازش بیش از پنج دقیقه طول کشید و متوقف شد. می‌توانید دوباره تلاش کنید.'
+              ? 'پردازش بیش از ده دقیقه طول کشید و متوقف شد. می‌توانید دوباره تلاش کنید.'
               : 'اتصال به Ollama برقرار نشد. مطمئن شوید Ollama روی همین دستگاه اجراست؛ اگر مرورگر برای دسترسی به شبکه محلی اجازه خواست، آن را تأیید کنید.';
       if (claimed?.id && claimed?.run_id) {
         try {
