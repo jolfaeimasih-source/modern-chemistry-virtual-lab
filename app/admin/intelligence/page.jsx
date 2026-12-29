@@ -41,6 +41,49 @@ export default async function IntelligencePage({ searchParams }) {
   const supabase = await createClient();
   const [agents, tasks, approvals, research, runs, taskRuns, sources] = await Promise.all([
     supabase.from('ai_agents').select('slug,display_name,category,description,enabled,autonomy_level').order('category'),
+    supabase.from('ai_tasks').select('id,status,title,priority,created_at,result_payload,task_type')import { requireRole } from '../../../lib/auth/guards';
+import { createClient } from '../../../lib/supabase/server';
+import { enqueueIntelligenceTask, enqueueMarketDiscoveryTask, processLocalIntelligenceTask, reviewIntelligenceApproval, saveMarketSource, runMarketDiscoveryWorker } from './actions';
+import VoicePanel from './voice-panel';
+
+const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
+
+const notices = {
+  task_queued: 'وظیفه با موفقیت در صف ثبت شد.',
+  task_completed: 'پردازش محلی با موفقیت انجام شد و نتیجه ذخیره شد.',
+  source_saved: 'منبع عمومی ذخیره شد. فقط منابع فعال در جست‌وجو استفاده می‌شوند.',
+  worker_completed: 'یک مأموریت کشف بازار پردازش شد؛ یافته‌ها برای بررسی انسانی ثبت شدند.',
+  worker_idle: 'در حال حاضر مأموریت آماده‌ای در صف وجود ندارد.',
+  approval_approved: 'نقشه/درخواست تأیید شد. اگر وظیفه متصل در انتظار تأیید بود، به صف اجرا منتقل شد.',
+  approval_rejected: 'نقشه/درخواست رد شد و اگر وظیفه متصل منتظر تأیید بود، لغو شد.',
+  approval_invalid: 'درخواست تأیید معتبر نیست.',
+  review: 'ثبت تصمیم انجام نشد؛ وضعیت درخواست را بررسی و دوباره تلاش کنید.',
+  expired: 'مهلت این درخواست تأیید به پایان رسیده است.',
+  invalid: 'اطلاعات وظیفه معتبر نیست. عنوان و نوع وظیفه را بررسی کنید.',
+  enqueue: 'ثبت وظیفه در صف انجام نشد. دسترسی و وضعیت پایگاه داده را بررسی کنید.',
+  claim: 'این وظیفه دیگر در صف آماده اجرا نیست یا دسترسی لازم وجود ندارد.',
+  local_config: 'تنظیمات اتصال مدل محلی معتبر نیست.',
+  ollama_model_missing: 'مدل محلی پیدا نشد. ابتدا دانلود مدل را کامل کنید.',
+  ollama_unavailable: 'موتور Ollama در دسترس نیست یا زمان پاسخ‌گویی تمام شد. موتور محلی را اجرا و دوباره تلاش کنید.',
+  ollama_empty_response: 'مدل محلی پاسخ متنی برنگرداند.',
+  finish: 'پاسخ مدل دریافت شد، اما ثبت نتیجه در پایگاه داده کامل نشد.',
+  report_sync: 'پاسخ مدل دریافت شد، اما خلاصه‌سازی گزارش روزانه به پرونده CRM متصل نشد.',
+  url: 'نشانی منبع باید یک URL معتبر HTTPS باشد.',
+  source_invalid: 'اطلاعات منبع معتبر نیست.',
+  save: 'ذخیره منبع انجام نشد؛ دسترسی و ساختار دیتابیس را بررسی کنید.',
+  worker_config: 'تنظیمات اتصال Supabase در محیط اجرای Worker کامل نیست.',
+    worker_unauthorized: 'برای اجرای این عملیات باید با حساب مدیر وارد شوید.',
+  worker_sources: 'هیچ منبع عمومی فعال و مجازی برای این کشور/بخش ثبت نشده است.',
+  worker_failed: 'اجرای Worker ناموفق بود؛ وضعیت Edge Function و منبع ROR را بررسی کنید.',
+  worker_unavailable: 'سرویس تحقیقات بازار در دسترس نیست.'
+};
+
+export default async function IntelligencePage({ searchParams }) {
+  const params = await searchParams;
+  const claims = await requireRole(['admin']);
+  const supabase = await createClient();
+  const [agents, tasks, approvals, research, runs, taskRuns, sources] = await Promise.all([
+    supabase.from('ai_agents').select('slug,display_name,category,description,enabled,autonomy_level').order('category'),
     supabase.from('ai_tasks').select('id,status,title,priority,created_at,result_payload,task_type').order('created_at', { ascending: false }).limit(8),
     supabase.from('ai_approvals').select('id,task_id,action_type,summary,details,status,created_at,expires_at,reviewed_at').order('created_at', { ascending: false }).limit(8),
     supabase.from('ai_market_research').select('id', { count: 'exact', head: true }),
