@@ -4,11 +4,18 @@ import { allowedHttpsUrl, buildDiscoveryQueries, normalizeSearxngResults, scoreS
 const json = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
-function constantTimeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let mismatch = 0;
-  for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return mismatch === 0;
+function readVerifiedClaims(req: Request): Record<string, unknown> | null {
+  const authorization = req.headers.get("Authorization") ?? "";
+  const token = authorization.match(/^Bearer\\s+(.+)$/i)?.[1] ?? "";
+  const payload = token.split(".")[1];
+  if (!payload) return null;
+  try {
+    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
+    return JSON.parse(atob(padded));
+  } catch {
+    return null;
+  }
 }
 
 async function database(path: string, serviceKey: string, init: RequestInit = {}) {
@@ -65,16 +72,18 @@ async function finish(serviceKey: string, taskId: string, runId: string, succeed
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
 
-  const expectedSecret = Deno.env.get("MARKET_DISCOVERY_WORKER_SECRET") ?? "";
-  const suppliedSecret = req.headers.get("x-market-worker-secret") ?? "";
-  if (!expectedSecret || !constantTimeEqual(suppliedSecret, expectedSecret)) {
-    return json({ ok: false, error: "unauthorized" }, 401);
-  }
+  // Supabase validates the JWT at the Edge gateway (verify_jwt=true).
+  // This additional check restricts execution to users with the admin app role.
+  const claims = readVerifiedClaims(req);
+  if (!claims) return json({ ok: false, error: "unauthorized" }, 401);
+  const appMetadata = claims.app_metadata as Record<string, unknown> | undefined;
+  if (appMetadata?.role !== "admin") return json({ ok: false, error: "forbidden" }, 403);
 
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SECRET_KEY") ?? "";
-  const marketSearchWorkerUrl = Deno.env.get("MARKET_SEARCH_WORKER_URL") ?? "";
-  if (!Deno.env.get("SUPABASE_URL") || !serviceKey || !marketSearchWorkerUrl) {
-    return json({ ok: false, error: "worker_configuration_incomplete", required: ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "MARKET_SEARCH_WORKER_URL", "MARKET_DISCOVERY_WORKER_SECRET"] }, 503);
+  const marketSearchWorkerUrl = Deno.env.get("MARKET_SEARCH_WORKER_URL")
+    ?? "https://modern-chemistry-market-search.jolfaeimasih.workers.dev";
+  if (!Deno.env.get("SUPABASE_URL") || !serviceKey) {
+    return json({ ok: false, error: "worker_configuration_incomplete", required: ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"] }, 503);
   }
   try {
     const endpoint = new URL(marketSearchWorkerUrl);
