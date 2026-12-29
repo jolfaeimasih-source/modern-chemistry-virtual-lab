@@ -6,7 +6,7 @@ const json = (body: Record<string, unknown>, status = 200) =>
 
 function readVerifiedClaims(req: Request): Record<string, unknown> | null {
   const authorization = req.headers.get("Authorization") ?? "";
-  const token = authorization.match(/^Bearer\\s+(.+)$/i)?.[1] ?? "";
+  const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1] ?? "";
   const payload = token.split(".")[1];
   if (!payload) return null;
   try {
