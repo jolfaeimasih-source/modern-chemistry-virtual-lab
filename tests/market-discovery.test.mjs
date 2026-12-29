@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   allowedHttpsUrl,
+  buildSearxngSearchUrl,
+  normalizeSearxngResults,
   buildDiscoveryQueries,
   scoreSearchEvidence,
   sourceHost,
@@ -53,4 +55,32 @@ test("discovery query is built from task inputs and capped", () => {
   assert.match(query, /شیشه آلات/);
   assert.ok(query.length <= 600);
   assert.equal(buildDiscoveryQueries({ segment: "unknown" }).length, 1);
+});
+
+
+test("SearXNG endpoint requires HTTPS and requests JSON without an API key", () => {
+  const url = buildSearxngSearchUrl("https://search.example.org/", "site:example.org آزمایشگاه", "IR");
+  assert.equal(url.origin, "https://search.example.org");
+  assert.equal(url.pathname, "/search");
+  assert.equal(url.searchParams.get("format"), "json");
+  assert.equal(url.searchParams.get("language"), "fa-IR");
+  assert.equal(url.searchParams.get("safesearch"), "1");
+  assert.match(url.searchParams.get("q"), /آزمایشگاه/);
+  assert.throws(() => buildSearxngSearchUrl("http://search.example.org", "test", "IR"), /searxng_base_url_invalid/);
+  assert.throws(() => buildSearxngSearchUrl("https://user:pass@search.example.org", "test", "IR"), /searxng_base_url_invalid/);
+});
+
+test("SearXNG results are normalized to the worker evidence contract", () => {
+  assert.deepEqual(normalizeSearxngResults({
+    results: [
+      { url: "https://example.org/lab", title: "Lab", content: "Public laboratory profile" },
+      { url: "https://example.org/about", title: "About", description: "Fallback description" },
+      { url: "javascript:alert(1)", title: 7, content: null },
+    ],
+  }), [
+    { url: "https://example.org/lab", title: "Lab", description: "Public laboratory profile" },
+    { url: "https://example.org/about", title: "About", description: "Fallback description" },
+    { url: "javascript:alert(1)", title: "", description: "" },
+  ]);
+  assert.deepEqual(normalizeSearxngResults({ results: "invalid" }), []);
 });
