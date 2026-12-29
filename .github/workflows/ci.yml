@@ -131,7 +131,7 @@ jobs:
             | map(select(.value.http.status_code == 200))
             | map(select((.value.timing.search.success_percentage // 0) >= 80))
             | map(select((.value.timing.search.working_engines // 0) > 0))
-            | map(.key) | .[:12][]
+            | map(.key) | .[:40][]
           ' /tmp/instances.json)
           found=false
           for base in "${candidates[@]}"; do
