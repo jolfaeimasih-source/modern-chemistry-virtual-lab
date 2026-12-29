@@ -257,28 +257,27 @@ export async function saveMarketSource(formData) {
 
 export async function runMarketDiscoveryWorker() {
   await requireRole(['admin']);
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const workerSecret = process.env.MARKET_DISCOVERY_WORKER_SECRET;
-  if (!supabaseUrl || !workerSecret) redirect('/admin/intelligence?worker_error=config');
+  const supabase = await createClient();
 
-  let response;
+  let data;
   try {
-    response = await fetch(new URL('/functions/v1/market-discovery-worker', supabaseUrl), {
-      method: 'POST',
-      headers: { 'x-market-worker-secret': workerSecret, 'content-type': 'application/json' },
-      body: '{}',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(60000),
-    });
+    const result = await supabase.functions.invoke('market-discovery-worker', { body: {} });
+    if (result.error) {
+      const status = result.error.context?.status;
+      redirect(status === 404
+        ? '/admin/intelligence?worker_error=unavailable'
+        : '/admin/intelligence?worker_error=failed');
+    }
+    data = result.data;
   } catch {
     redirect('/admin/intelligence?worker_error=unavailable');
   }
 
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = String(payload?.error ?? 'failed');
-    redirect('/admin/intelligence?worker_error=' + (error === 'market_source_registry_empty' ? 'sources' : 'failed'));
+  if (!data || data.ok !== true) {
+    redirect('/admin/intelligence?worker_error=failed');
   }
   revalidatePath('/admin/intelligence');
-  redirect(payload?.idle ? '/admin/intelligence?worker_idle=1' : '/admin/intelligence?worker_completed=1');
+  redirect(data.idle
+    ? '/admin/intelligence?worker_idle=1'
+    : '/admin/intelligence?worker_completed=1');
 }
