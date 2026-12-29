@@ -213,6 +213,16 @@ begin
     raise exception using errcode = '22023', message = 'Daily report AI run is not active';
   end if;
 
+  if actor_role = 'sales' and not exists (
+    select 1 from public.ai_audit_logs l
+    where l.actor_user_id = actor
+      and l.action = 'crm_daily_report_local_ai_started'
+      and l.entity_id = target_report_id::text
+      and l.metadata->>'run_id' = target_run_id::text
+  ) then
+    raise exception using errcode = '42501', message = 'Only the salesperson who claimed this local AI run can complete it';
+  end if;
+
   if succeeded then
     if nullif(trim(coalesce(safe_output->>'summary','')),'') is null
        or char_length(safe_output->>'summary') > 3000
