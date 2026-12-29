@@ -51,8 +51,23 @@ export function scoreSearchEvidence({ title, snippet, keywords = [], productCate
   if (matchedCategories.length) reasons.push("دسته محصول در شواهد منبع تطبیق دارد.");
   if (matchedSegmentTerms.length) reasons.push("نشانه‌ای مرتبط با بخش هدف بازار پیدا شده است.");
   reasons.push("وزن اعتماد منبع در امتیاز لحاظ شده؛ این امتیاز تأیید هویت یا نیاز خرید نیست.");
+
+  const fitLevel = confidence >= 0.75 ? "high" : confidence >= 0.55 ? "medium" : "low";
+  const potentialNeeds = productCategories.filter((term) => {
+    const normalized = normalizedText(term);
+    return normalized.length > 1 && haystack.includes(normalized);
+  });
+  const recommendedNextStep = fitLevel === "high"
+    ? "هویت و اطلاعات سازمان را با یک منبع مستقل دیگر تطبیق دهید؛ سپس نیاز فنی و گروه محصول مرتبط را بررسی و پیش‌نویس پیشنهاد فروش تهیه کنید."
+    : fitLevel === "medium"
+      ? "نام مجموعه، حوزه فعالیت و منطقه را با یک منبع معتبر دیگر راستی‌آزمایی کنید و شواهد بیشتری درباره نیاز احتمالی جمع‌آوری کنید."
+      : "فعلاً سرنخ را وارد CRM نکنید؛ ابتدا جست‌وجوی تکمیلی و شواهد مستقل برای تناسب مجموعه با محصولات انجام دهید.";
+
   return {
     confidence,
+    fitLevel,
+    potentialNeeds,
+    recommendedNextStep,
     matchedKeywords,
     matchedCategories,
     matchedSegmentTerms,
