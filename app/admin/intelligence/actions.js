@@ -172,6 +172,12 @@ export async function processLocalIntelligenceTask(formData) {
       failure_code: failureCode,
       failure_message: failureMessage,
     });
+    if (!error && isSalesReport && task.input_payload?.report_id) {
+      await supabase.from('crm_daily_reports').update({
+        processing_status: 'failed',
+        updated_at: new Date().toISOString(),
+      }).eq('id', task.input_payload.report_id);
+    }
     redirect(error ? '/admin/intelligence?task_error=finish' : `/admin/intelligence?task_error=${failureCode}`);
   }
 
