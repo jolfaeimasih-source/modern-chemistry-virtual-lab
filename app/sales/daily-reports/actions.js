@@ -43,7 +43,7 @@ function normalizeLocalSalesReportOutput(outputText) {
   const missing = Array.isArray(parsed.missing_information)
     ? parsed.missing_information.filter((item) => typeof item === 'string').slice(0, 30).map((item) => item.slice(0, 240))
     : [];
-  const summary = clean(parsed.summary, 3000) || outputText.slice(0, 3000);
+  const summary = clean(parsed.summary, 3000);
   if (!summary) throw new Error('خلاصه گزارش در پاسخ Qwen موجود نیست.');
   return {
     summary,
