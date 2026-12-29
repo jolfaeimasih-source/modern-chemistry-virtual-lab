@@ -1,11 +1,12 @@
 begin;
-select plan(16);
+select plan(17);
 
 select has_table('public','crm_daily_reports','daily sales report journal exists');
 select has_column('public','crm_daily_reports','raw_report','original narrative is retained');
 select has_column('public','crm_daily_reports','ai_output','structured AI draft is retained separately');
 select has_column('public','crm_daily_reports','author_id','each report has an individual author');
 select ok((select relrowsecurity from pg_class where oid='public.crm_daily_reports'::regclass), 'daily report table enforces RLS');
+select ok(exists(select 1 from pg_trigger where tgrelid='public.crm_daily_reports'::regclass and tgname='crm_daily_reports_guard_source' and not tgisinternal), 'original report text and authorship are immutable');
 select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='crm_daily_reports' and cmd='SELECT'), 'daily reports have a read policy');
 select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='crm_contacts' and policyname='Sales team reads shared CRM contacts'), 'sales team shares the customer register');
 select ok(exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='submit_crm_daily_report'), 'daily report submission RPC exists');
