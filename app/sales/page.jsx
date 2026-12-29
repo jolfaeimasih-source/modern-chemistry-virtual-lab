@@ -159,7 +159,7 @@ export default async function SalesWorkspacePage() {
         <div className="finance-panel-heading"><div><span className="eyebrow">FOLLOW UPS</span><h2>ثبت و پیگیری اقدام بعدی</h2></div></div>
         <form action={createCrmActivity} className="finance-contract-form">
           <label>مخاطب<select name="contactId" required defaultValue=""><option value="" disabled>انتخاب مخاطب</option>{contacts.map((item) => <option key={item.id} value={item.id}>{item.full_name}</option>)}</select></label>
-          <label>نوع پیگیری<select name="activityType" defaultValue="call"><option value="call">تماس</option><option value="email">ایمیل</option><option value="meeting">جلسه</option><option value="task">اقدام</option><option value="note">یادداشت</option></select></label>
+          <label>نوع پیگیری<select name="activityType" defaultValue="call"><option value="call">تماس</option><option value="email">ایمیل</option><option value="meeting">جلسه</option><option value="task">اقدام</option><option value="quote">پیشنهاد قیمت / پیش‌فاکتور</option><option value="invoice">فاکتور</option><option value="visit">بازدید</option><option value="message">پیام</option><option value="note">یادداشت</option></select></label>
           <label>عنوان<input name="subject" required maxLength="180" /></label>
           <label>زمان ارتباط انجام‌شده<input name="interactionAt" type="datetime-local" /></label>
           <label>وضعیت ثبت<select name="status" defaultValue="completed"><option value="completed">ارتباط انجام شده</option><option value="pending">یادآوری / اقدام آینده</option></select></label>
