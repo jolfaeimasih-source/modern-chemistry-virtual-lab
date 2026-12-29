@@ -66,17 +66,7 @@ async function searchRor(countryCode, segment, count) {
   url.searchParams.set("filter", "country.country_code:" + countryCode);
   const payload = await fetchJson(url, 10000);
   const items = Array.isArray(payload.items) ? payload.items : [];
-  const allowedTypes = {
-    universities: new Set(["education", "facility", "government", "nonprofit"]),
-    laboratories: new Set(["facility", "healthcare", "education", "government", "nonprofit", "company"]),
-    industrial_qc: new Set(["company", "facility", "government"]),
-    schools: new Set(["education", "government", "nonprofit"]),
-    medical_labs: new Set(["healthcare", "facility", "education"]),
-    all: null,
-  }[segment] ?? null;
-
   return items
-    .filter((item) => !allowedTypes || (Array.isArray(item.types) && item.types.some((type) => allowedTypes.has(type))))
     .map((item) => ({
       title: rorName(item),
       url: typeof item.id === "string" ? item.id : "",
