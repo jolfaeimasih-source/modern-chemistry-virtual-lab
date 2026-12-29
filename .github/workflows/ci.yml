@@ -105,9 +105,15 @@ jobs:
           $download = Get-Content local-ai/scripts/download-model.ps1 -Raw
           $health = Get-Content local-ai/scripts/test-connection.ps1 -Raw
           $browserBridge = Get-Content app/sales/daily-reports/local-qwen-processor.jsx -Raw
+          $centralQwen = Get-Content app/admin/intelligence/local-qwen-task-processor.jsx -Raw
+          $intelligenceActions = Get-Content app/admin/intelligence/actions.js -Raw
           $environment = Get-Content .env.example -Raw
           if ($browserBridge -notmatch "const LOOPBACK_FETCH_OPTIONS\s*=\s*\{[\s\S]*?targetAddressSpace:\s*'loopback'") { throw 'The local Qwen browser bridge must define the loopback request options.' }
           if ([regex]::Matches($browserBridge, '\.\.\.LOOPBACK_FETCH_OPTIONS').Count -ne 3) { throw 'All three Ollama browser requests must use the explicit loopback request options.' }
+          if ($centralQwen -notmatch "targetAddressSpace:\s*'loopback'") { throw 'The central intelligence Qwen processor must explicitly target loopback.' }
+          if ([regex]::Matches($centralQwen, '\.\.\.LOOPBACK_FETCH_OPTIONS').Count -ne 3) { throw 'All three central intelligence Ollama requests must use loopback options.' }
+          if ($intelligenceActions -match "new URL\('/api/chat', baseUrl\)") { throw 'Central Qwen must not execute on the cloud server against server localhost.' }
+          if ($intelligenceActions -notmatch 'claimLocalIntelligenceTask' -or $intelligenceActions -notmatch 'completeLocalIntelligenceTask') { throw 'Central Qwen server actions must retain authenticated claim and completion handling.' }
           if ($start -notmatch '\$env:OLLAMA_MODELS\s*=\s*\$models') { throw 'Ollama server is not configured to use local-ai/models.' }
           if ($start -notmatch '\$env:OLLAMA_ORIGINS\s*=\s*\$browserOrigins') { throw 'Ollama browser access must use the restricted origin allowlist.' }
           if ($start -notmatch 'https://modern-chemistry-virtual-lab\.jolfaeimasih\.workers\.dev' -or $start -match 'OLLAMA_ORIGINS[^\r\n]*\*') { throw 'Ollama browser origins must include the official site and must not use a wildcard.' }
