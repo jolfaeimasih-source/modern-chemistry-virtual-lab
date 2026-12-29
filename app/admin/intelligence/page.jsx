@@ -27,6 +27,10 @@ const notices = {
   url: 'نشانی منبع باید یک URL معتبر HTTPS باشد.',
   source_invalid: 'اطلاعات منبع معتبر نیست.',
   save: 'ذخیره منبع انجام نشد؛ دسترسی و ساختار دیتابیس را بررسی کنید.',
+  worker_config: 'کلید اجرای worker در تنظیمات امن برنامه ثبت نشده است.',
+  worker_sources: 'هیچ منبع عمومی فعال و مجازی برای این کشور/بخش ثبت نشده است.',
+  worker_failed: 'اجرای worker ناموفق بود؛ تنظیمات Edge Function و کلید جست‌وجو را بررسی کنید.',
+  worker_unavailable: 'سرویس تحقیقات بازار در دسترس نیست.'
 };
 
 export default async function IntelligencePage({ searchParams }) {
@@ -63,9 +67,19 @@ export default async function IntelligencePage({ searchParams }) {
             ? 'approval_rejected'
             : params?.approval_error
               ? (String(params.approval_error) === 'invalid' ? 'approval_invalid' : String(params.approval_error))
-              : '';
+              : params?.source_saved === '1'
+                ? 'source_saved'
+                : params?.source_error
+                  ? (String(params.source_error) === 'url' ? 'url' : String(params.source_error) === 'invalid' ? 'source_invalid' : 'save')
+                  : params?.worker_completed === '1'
+                    ? 'worker_completed'
+                    : params?.worker_idle === '1'
+                      ? 'worker_idle'
+                      : params?.worker_error
+                        ? (String(params.worker_error) === 'config' ? 'worker_config' : String(params.worker_error) === 'sources' ? 'worker_sources' : String(params.worker_error) === 'unavailable' ? 'worker_unavailable' : 'worker_failed')
+                        : '';
   const noticeText = notices[noticeKey];
-  const isSuccess = noticeKey === 'task_queued' || noticeKey === 'task_completed';
+  const isSuccess = ['task_queued', 'task_completed', 'source_saved', 'worker_completed'].includes(noticeKey);
 
   return (
     <main className="workspace intelligence-shell">
