@@ -64,6 +64,7 @@ export default function LocalQwenTaskProcessor({ taskId, preferredModel }) {
     if (busy) return;
     let claimed = null;
     let model = null;
+    let taskCompleted = false;
     let failureCode = 'ollama_unavailable';
     let failureMessage = null;
 
@@ -162,6 +163,7 @@ export default function LocalQwenTaskProcessor({ taskId, preferredModel }) {
         outputText,
         model,
       });
+      taskCompleted = completion?.ok === true || completion?.code === 'report_sync';
       if (!completion?.ok) {
         failureCode = completion?.code || 'finish';
         throw new Error('Task result could not be saved.');
@@ -173,7 +175,7 @@ export default function LocalQwenTaskProcessor({ taskId, preferredModel }) {
     } catch (error) {
       if (error?.name === 'AbortError') failureCode = 'ollama_timeout';
       failureMessage = getFailureMessage(failureCode, error?.message);
-      if (claimed?.id && claimed?.run_id) {
+      if (claimed?.id && claimed?.run_id && !taskCompleted) {
         try {
           await completeLocalIntelligenceTask({
             taskId: claimed.id,
