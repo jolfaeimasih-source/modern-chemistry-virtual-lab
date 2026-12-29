@@ -161,8 +161,9 @@ export default {
         segment,
         results,
       };
+      const cacheSeconds = host === "ror.org" ? 86400 : 21600;
       ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(payload), {
-        headers: { "content-type": "application/json", "cache-control": "max-age=3600" },
+        headers: { "content-type": "application/json", "cache-control": "max-age=" + cacheSeconds },
       })));
       return json(payload, 200, { "x-market-search-cache": "miss" });
     } catch (error) {
