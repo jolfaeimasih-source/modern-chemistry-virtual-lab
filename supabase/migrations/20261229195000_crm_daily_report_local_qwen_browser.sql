@@ -147,8 +147,8 @@ create or replace function private.complete_crm_daily_report_ai(
   succeeded boolean,
   output jsonb,
   model_name text,
-  tokens_input bigint,
-  tokens_output bigint,
+  p_tokens_input bigint,
+  p_tokens_output bigint,
   failure_code text,
   failure_message text
 )
@@ -225,14 +225,18 @@ begin
 
   if succeeded then
     if nullif(trim(coalesce(safe_output->>'summary','')),'') is null
-       or char_length(safe_output->>'summary') > 3000
-       or jsonb_typeof(safe_output->'interactions') is distinct from 'array'
-       or case when jsonb_typeof(safe_output->'interactions') = 'array'
-          then jsonb_array_length(safe_output->'interactions') > 30 else false end
-       or (safe_output ? 'missing_information' and jsonb_typeof(safe_output->'missing_information') is distinct from 'array')
-       or case when jsonb_typeof(safe_output->'missing_information') = 'array'
-          then jsonb_array_length(safe_output->'missing_information') > 30 else false end then
-      raise exception using errcode = '22023', message = 'Structured sales report output is invalid';
+       or char_length(safe_output->>'summary') > 3000 then
+      raise exception using errcode = '22023', message = 'Structured sales report summary is invalid';
+    end if;
+    if jsonb_typeof(safe_output->'interactions') is distinct from 'array'
+       or jsonb_array_length(safe_output->'interactions') > 30 then
+      raise exception using errcode = '22023', message = 'Structured sales report interactions are invalid';
+    end if;
+    if safe_output ? 'missing_information' then
+      if jsonb_typeof(safe_output->'missing_information') is distinct from 'array'
+         or jsonb_array_length(safe_output->'missing_information') > 30 then
+        raise exception using errcode = '22023', message = 'Structured sales report missing-information list is invalid';
+      end if;
     end if;
 
     update public.ai_tasks
@@ -248,8 +252,8 @@ begin
         output_payload = safe_output,
         model_provider = 'ollama-local-browser',
         model_name = safe_model,
-        tokens_input = case when tokens_input is null or tokens_input < 0 then null else tokens_input end,
-        tokens_output = case when tokens_output is null or tokens_output < 0 then null else tokens_output end,
+        tokens_input = case when p_tokens_input is null or p_tokens_input < 0 then null else p_tokens_input end,
+        tokens_output = case when p_tokens_output is null or p_tokens_output < 0 then null else p_tokens_output end,
         finished_at = now()
     where id = target_run_id;
 
