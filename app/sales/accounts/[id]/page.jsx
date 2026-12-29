@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { requireRole } from '../../../../lib/auth/guards';
 import { createClient } from '../../../../lib/supabase/server';
 import { updateCrmAccount } from '../actions';
+import { createCrmContact } from '../../actions';
 
 const statuses = { prospect:'مجموعه بالقوه', active_customer:'مشتری فعال', inactive:'غیرفعال', partner:'همکار تجاری' };
 const date = (value) => value ? new Date(value).toLocaleString('fa-IR') : '—';
@@ -55,6 +56,19 @@ export default async function SalesAccountDetailPage({ params }) {
           <label className="finance-contract-wide">نشانی<input name="address" defaultValue={account.address || ''} maxLength={1000} /></label>
           <label className="finance-contract-wide">یادداشت<textarea name="notes" rows={3} defaultValue={account.notes || ''} maxLength={5000} /></label>
           <div className="finance-contract-wide"><button className="submit" type="submit">ذخیره تغییرات شرکت</button></div>
+        </form>
+      </section>
+      <section className="finance-panel">
+        <div className="finance-panel-heading"><div><span className="eyebrow">ADD COMPANY CONTACT</span><h2>ثبت شخص جدید در این شرکت</h2></div></div>
+        <form action={createCrmContact} className="finance-contract-form">
+          <input type="hidden" name="companyName" value={account.name} />
+          <label>نام و نام خانوادگی<input name="fullName" required maxLength={160} /></label>
+          <label>تلفن مستقیم<input name="phone" maxLength={40} /></label>
+          <label>ایمیل<input name="email" type="email" maxLength={254} /></label>
+          <label>نوع مخاطب<select name="contactType" defaultValue="lead"><option value="lead">سرنخ</option><option value="customer">مشتری</option><option value="partner">همکار تجاری</option></select></label>
+          <label>منبع آشنایی<input name="source" maxLength={80} placeholder="تماس، معرفی، وب‌سایت..." /></label>
+          <label className="finance-contract-wide">یادداشت<textarea name="notes" rows={2} maxLength={2000} /></label>
+          <div className="finance-contract-wide"><button className="submit" type="submit">افزودن شخص به پرونده شرکت</button></div>
         </form>
       </section>
       <section className="finance-panel">
