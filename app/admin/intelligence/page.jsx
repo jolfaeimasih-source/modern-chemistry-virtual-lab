@@ -1,6 +1,7 @@
 import { requireRole } from '../../../lib/auth/guards';
 import { createClient } from '../../../lib/supabase/server';
-import { enqueueIntelligenceTask, enqueueMarketDiscoveryTask, processLocalIntelligenceTask, reviewIntelligenceApproval, saveMarketSource, runMarketDiscoveryWorker } from './actions';
+import { enqueueIntelligenceTask, enqueueMarketDiscoveryTask, reviewIntelligenceApproval, saveMarketSource, runMarketDiscoveryWorker } from './actions';
+import LocalQwenTaskProcessor from './local-qwen-task-processor';
 import VoicePanel from './voice-panel';
 
 const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
@@ -209,7 +210,7 @@ export default async function IntelligencePage({ searchParams }) {
                 {item.task_type === 'crm_sales_daily_report_parse' ? <small>گزارش روزانه فروش · خلاصه‌سازی و استخراج پیش‌نویس با نیاز به تأیید کارشناس</small> : null}
                 {item.status === 'succeeded' && item.result_payload?.text && <p className="intelligence-task-result">{item.result_payload.text}</p>}
                 {failure && <p className="intelligence-notice">خطا: {failure.error_message || failure.error_code}</p>}
-                {item.status === 'queued' && <form action={processLocalIntelligenceTask}><input type="hidden" name="task_id" value={item.id} /><button type="submit" className="button-primary">پردازش محلی با Qwen</button></form>}
+                {item.status === 'queued' && <LocalQwenTaskProcessor taskId={item.id} preferredModel={process.env.LOCAL_AI_MODEL || 'qwen3.5-4b-local:latest'} />}
               </div>
               <span className="intelligence-state">{statusLabel[item.status] ?? item.status}</span>
             </article>;
