@@ -1,14 +1,21 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { allowedHttpsUrl, buildDiscoveryQueries, buildSearxngSearchUrl, normalizeSearxngResults, scoreSearchEvidence, sourceHost } from "../_shared/market-discovery.mjs";
+import { allowedHttpsUrl, buildDiscoveryQueries, normalizeSearxngResults, scoreSearchEvidence, sourceHost } from "../_shared/market-discovery.mjs";
 
 const json = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
-function constantTimeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let mismatch = 0;
-  for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return mismatch === 0;
+function readVerifiedClaims(req: Request): Record<string, unknown> | null {
+  const authorization = req.headers.get("Authorization") ?? "";
+  const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1] ?? "";
+  const payload = token.split(".")[1];
+  if (!payload) return null;
+  try {
+    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
+    return JSON.parse(atob(padded));
+  } catch {
+    return null;
+  }
 }
 
 async function database(path: string, serviceKey: string, init: RequestInit = {}) {
@@ -31,14 +38,20 @@ async function database(path: string, serviceKey: string, init: RequestInit = {}
   return payload;
 }
 
-async function searchSearxng(query: string, countryCode: string, baseUrl: string, count: number) {
-  const url = buildSearxngSearchUrl(baseUrl, query, countryCode);
+async function searchMarketWorker(query: string, host: string, endpoint: string, count: number, countryCode: string, segment: string, region: string) {
+  const url = new URL(endpoint);
+  if (url.protocol !== "https:" || url.hostname !== "modern-chemistry-market-search.jolfaeimasih.workers.dev" || url.username || url.password || url.search || url.hash) {
+    throw new Error("market_search_worker_url_invalid");
+  }
   const response = await fetch(url, {
-    headers: { Accept: "application/json" },
+    method: "POST",
+    headers: { "content-type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ host, query, count, country_code: countryCode, segment, region }),
     signal: AbortSignal.timeout(20000),
   });
   if (!response.ok) throw new Error(`search_provider_http_${response.status}`);
   const payload = await response.json();
+  if (payload?.ok !== true) throw new Error("search_provider_response_invalid");
   return normalizeSearxngResults(payload).slice(0, count);
 }
 
@@ -59,21 +72,24 @@ async function finish(serviceKey: string, taskId: string, runId: string, succeed
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
 
-  const expectedSecret = Deno.env.get("MARKET_DISCOVERY_WORKER_SECRET") ?? "";
-  const suppliedSecret = req.headers.get("x-market-worker-secret") ?? "";
-  if (!expectedSecret || !constantTimeEqual(suppliedSecret, expectedSecret)) {
-    return json({ ok: false, error: "unauthorized" }, 401);
-  }
+  // Supabase validates the JWT at the Edge gateway (verify_jwt=true).
+  // This additional check restricts execution to users with the admin app role.
+  const claims = readVerifiedClaims(req);
+  if (!claims) return json({ ok: false, error: "unauthorized" }, 401);
+  const appMetadata = claims.app_metadata as Record<string, unknown> | undefined;
+  if (appMetadata?.role !== "admin") return json({ ok: false, error: "forbidden" }, 403);
 
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SECRET_KEY") ?? "";
-  const searxngBaseUrl = Deno.env.get("SEARXNG_BASE_URL") ?? "";
-  if (!Deno.env.get("SUPABASE_URL") || !serviceKey || !searxngBaseUrl) {
-    return json({ ok: false, error: "worker_configuration_incomplete", required: ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "SEARXNG_BASE_URL", "MARKET_DISCOVERY_WORKER_SECRET"] }, 503);
+  const marketSearchWorkerUrl = Deno.env.get("MARKET_SEARCH_WORKER_URL")
+    ?? "https://modern-chemistry-market-search.jolfaeimasih.workers.dev";
+  if (!Deno.env.get("SUPABASE_URL") || !serviceKey) {
+    return json({ ok: false, error: "worker_configuration_incomplete", required: ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"] }, 503);
   }
   try {
-    buildSearxngSearchUrl(searxngBaseUrl, "configuration-check", "IR");
+    const endpoint = new URL(marketSearchWorkerUrl);
+    if (endpoint.protocol !== "https:" || endpoint.hostname !== "modern-chemistry-market-search.jolfaeimasih.workers.dev" || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) throw new Error("invalid");
   } catch {
-    return json({ ok: false, error: "searxng_base_url_invalid" }, 503);
+    return json({ ok: false, error: "market_search_worker_url_invalid" }, 503);
   }
 
   let task: any;
@@ -123,7 +139,7 @@ Deno.serve(async (req: Request) => {
       if (!host) continue;
       for (const query of queries) {
         if (saved.length >= maxResults) break;
-        const results = await searchSearxng(`site:${host} ${query}`, countryCode, searxngBaseUrl, Math.min(20, maxResults - saved.length));
+        const results = await searchMarketWorker(query, host, marketSearchWorkerUrl, Math.min(100, maxResults - saved.length), countryCode, segment, region);
         for (const result of results) {
           if (saved.length >= maxResults) break;
           const safeUrl = allowedHttpsUrl(result?.url, [host]);
@@ -180,7 +196,7 @@ Deno.serve(async (req: Request) => {
               snippet,
               relevance_score: score.confidence,
               evidence_metadata: {
-                search_provider: "searxng",
+                search_provider: "cloudflare_open_data",
                 matched_keywords: score.matchedKeywords,
                 matched_product_categories: score.matchedCategories,
                 source_trust_weight: Number(source.trust_weight ?? 0.5),
@@ -193,7 +209,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const output = {
-      provider: "searxng",
+      provider: "cloudflare_open_data",
       processed_at: new Date().toISOString(),
       result_count: saved.length,
       source_count: eligibleSources.length,

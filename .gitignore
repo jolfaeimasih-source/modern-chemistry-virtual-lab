@@ -23,3 +23,9 @@ __pycache__/
 # Local database backups can contain sensitive user and authentication data.
 backups/
 *.sql
+
+# Cloudflare OpenNext build outputs and local Wrangler state.
+.open-next/
+.wrangler/
+cloudflare-env.d.ts
+.dev.vars

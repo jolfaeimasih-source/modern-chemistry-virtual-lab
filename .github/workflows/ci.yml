@@ -2,12 +2,44 @@ name: CI
 
 on:
   push:
-    branches: [main, "feature/**"]
+    branches: [main]
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
 jobs:
+  freshness:
+    runs-on: ubuntu-latest
+    outputs:
+      latest: ${{ steps.check.outputs.latest }}
+    steps:
+      - id: check
+        uses: actions/github-script@v7
+        with:
+          script: |
+            if (context.eventName !== "pull_request") {
+              core.setOutput("latest", "true");
+              return;
+            }
+            const pr = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number
+            });
+            core.setOutput(
+              "latest",
+              pr.data.head.sha === context.payload.pull_request.head.sha ? "true" : "false"
+            );
   build:
+    needs: freshness
+    if: needs.freshness.outputs.latest == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -28,13 +60,15 @@ jobs:
         run: npm install
       - name: Run chemistry unit tests
         run: npm run test:chemistry
-      - name: Build application
-        run: npm run build
+      - name: Build application for Vercel and Cloudflare Workers
+        run: npm run cf:build
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_build_placeholder
 
   database-tests:
+    needs: freshness
+    if: needs.freshness.outputs.latest == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -51,6 +85,8 @@ jobs:
         run: bash scripts/ci-db-tests.sh
 
   local-ai-scripts:
+    needs: freshness
+    if: needs.freshness.outputs.latest == 'true'
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -80,6 +116,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Model weights are not ignored by Git.' }
 
   edge-function-checks:
+    needs: freshness
+    if: needs.freshness.outputs.latest == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -90,3 +128,40 @@ jobs:
           deno-version: v2.x
       - name: Type-check market discovery Edge Function
         run: deno check --node-modules-dir=auto supabase/functions/market-discovery-worker/index.ts
+      - name: Syntax-check Cloudflare market search Worker
+        run: node --check workers/market-search-worker/src/index.js
+
+
+  market-search-worker-smoke:
+    needs: freshness
+    if: needs.freshness.outputs.latest == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify live ROR search results through Cloudflare Worker
+        shell: bash
+        run: |
+          verify_source() {
+            local host="$1"
+            local payload="$2"
+            local provider="$3"
+            local response status body
+            response="$(curl --silent --show-error --max-time 25 -w '\n%{http_code}' \
+              -X POST "https://modern-chemistry-market-search.jolfaeimasih.workers.dev/" \
+              -H "content-type: application/json" \
+              -H "accept: application/json" \
+              --data "$payload")"
+            status="${response##*$'\n'}"
+            body="${response%$'\n'*}"
+            echo "Source: $host | HTTP: $status"
+            printf '%s\n' "$body" | jq .
+            test "$status" = "200"
+            printf '%s\n' "$body" | jq -e --arg provider "$provider" --arg prefix "https://$host/" '
+              .ok == true and
+              .provider == $provider and
+              (.results | type == "array" and length == 100) and
+              all(.results[]; (.title | type == "string" and length > 0) and
+                (.url | type == "string" and startswith($prefix)) and
+                (.content | type == "string" and length > 0))
+            '
+          }
+          verify_source "ror.org" '{"host":"ror.org","query":"university","country_code":"IR","segment":"universities","count":100}' "ror_api"

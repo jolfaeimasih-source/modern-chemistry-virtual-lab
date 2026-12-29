@@ -27,9 +27,10 @@ const notices = {
   url: 'نشانی منبع باید یک URL معتبر HTTPS باشد.',
   source_invalid: 'اطلاعات منبع معتبر نیست.',
   save: 'ذخیره منبع انجام نشد؛ دسترسی و ساختار دیتابیس را بررسی کنید.',
-  worker_config: 'کلید اجرای worker در تنظیمات امن برنامه ثبت نشده است.',
+  worker_config: 'تنظیمات اتصال Supabase در محیط اجرای Worker کامل نیست.',
+    worker_unauthorized: 'برای اجرای این عملیات باید با حساب مدیر وارد شوید.',
   worker_sources: 'هیچ منبع عمومی فعال و مجازی برای این کشور/بخش ثبت نشده است.',
-  worker_failed: 'اجرای worker ناموفق بود؛ تنظیمات Edge Function و کلید جست‌وجو را بررسی کنید.',
+  worker_failed: 'اجرای Worker ناموفق بود؛ وضعیت Edge Function و منبع ROR را بررسی کنید.',
   worker_unavailable: 'سرویس تحقیقات بازار در دسترس نیست.'
 };
 
