@@ -47,7 +47,7 @@ declare
   task_row public.ai_tasks%rowtype;
   run_id uuid;
 begin
-  if auth.role() is distinct from 'service_role' then
+  if (auth.jwt() ->> 'role') is distinct from 'service_role' then
     raise exception using errcode = '42501', message = 'Service role required';
   end if;
 
