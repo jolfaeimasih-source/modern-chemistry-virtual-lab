@@ -64,8 +64,15 @@ async function searchRor(countryCode, segment, count) {
   const url = new URL("https://api.ror.org/v2/organizations");
   url.searchParams.set("query", term);
   url.searchParams.set("filter", "locations.geonames_details.country_code:" + countryCode);
-  const payload = await fetchJson(url, 10000);
-  const items = Array.isArray(payload.items) ? payload.items : [];
+  const pageCount = Math.ceil(count / 20);
+  const pages = await Promise.all(
+    Array.from({ length: pageCount }, async (_, index) => {
+      const pageUrl = new URL(url);
+      pageUrl.searchParams.set("page", String(index + 1));
+      return await fetchJson(pageUrl, 10000);
+    }),
+  );
+  const items = pages.flatMap((payload) => Array.isArray(payload.items) ? payload.items : []).slice(0, count);
   const mapped = items.map((item) => ({
     title: rorName(item),
     url: typeof item.id === "string" ? item.id : "",
@@ -128,7 +135,7 @@ export default {
     const host = cleanText(body.host, 100).toLowerCase();
     const countryCode = cleanText(body.country_code || "IR", 2).toUpperCase();
     const segment = cleanText(body.segment || "all", 40);
-    const count = Math.max(1, Math.min(20, Number(body.count) || 10));
+    const count = Math.max(1, Math.min(100, Number(body.count) || 10));
     const query = cleanText(body.query, 400);
 
     if (!ALLOWED_HOSTS.has(host) || !/^[A-Z]{2}$/.test(countryCode) || !SEGMENT_TERMS[segment] || !query) {
