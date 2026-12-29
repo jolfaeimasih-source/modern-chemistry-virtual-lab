@@ -48,5 +48,6 @@ test("discovery query is built from task inputs and capped", () => {
   assert.match(query, /آزمایشگاه/);
   assert.match(query, /اصفهان/);
   assert.match(query, /شیشه آلات/);
+  assert.ok(query.length <= 600);
   assert.equal(buildDiscoveryQueries({ segment: "unknown" }).length, 1);
 });
