@@ -172,7 +172,7 @@ begin
   if actor is null or actor_role is null or actor_role not in ('admin','sales_manager','sales') then
     raise exception using errcode = '42501', message = 'Sales CRM access required';
   end if;
-  if succeeded is null or jsonb_typeof(safe_output) is distinct from 'object' then
+  if succeeded is null or jsonb_typeof(safe_output) is distinct from 'object' or octet_length(safe_output::text) > 50000 then
     raise exception using errcode = '22023', message = 'Invalid local AI completion payload';
   end if;
 
