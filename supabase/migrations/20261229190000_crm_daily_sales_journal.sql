@@ -289,6 +289,7 @@ begin
       select c.id into matched_contact_id
       from public.crm_contacts c
       where lower(trim(c.full_name)) = lower(person_name)
+        and c.company_name is null
       order by c.created_at asc
       limit 1;
     else
