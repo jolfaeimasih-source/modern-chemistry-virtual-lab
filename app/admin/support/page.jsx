@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireRole } from '../../../lib/auth/guards';
 import { createClient } from '../../../lib/supabase/server';
-import { updateSupportTicketStatus } from './actions';
+import { updateSupportTicketStatus } from '../../support/actions';
 
 const date = (value) => value ? new Date(value).toLocaleString('fa-IR') : '—';
 const statuses = [
