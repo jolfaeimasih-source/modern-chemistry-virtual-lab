@@ -151,3 +151,24 @@ jobs:
             echo "Skipped $base (HTTP $status or JSON/results unavailable)"
           done
           test "$found" = true
+
+
+  open-data-provider-probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify free official organization data APIs
+        shell: bash
+        run: |
+          ror="$(curl --fail-with-body --silent --show-error --max-time 12 -G \
+            "https://api.ror.org/v2/organizations" \
+            --data-urlencode "query=university" \
+            --data-urlencode "filter=country.country_code:IR")"
+          printf '%s' "$ror" | jq '{number_of_results, examples: [.items[:3][] | {name: .name, id: .id, domains: .domains}]}'
+          printf '%s' "$ror" | jq -e '.items | type == "array" and length > 0' >/dev/null
+          openalex="$(curl --fail-with-body --silent --show-error --max-time 12 -G \
+            "https://api.openalex.org/institutions" \
+            --data-urlencode "filter=country_code:IR" \
+            --data-urlencode "search=university" \
+            --data-urlencode "per-page=5")"
+          printf '%s' "$openalex" | jq '{meta: .meta, examples: [.results[:3][] | {display_name, id, homepage_url}]}'
+          printf '%s' "$openalex" | jq -e '.results | type == "array" and length > 0' >/dev/null
