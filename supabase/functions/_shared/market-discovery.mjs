@@ -109,7 +109,7 @@ export function buildSearxngSearchUrl(baseUrl, query, countryCode = "IR") {
     throw new Error("searxng_base_url_invalid");
   }
   const prefix = base.pathname.replace(/\/+$/g, "");
-  const endpoint = new URL(`${prefix}/search`, base.origin);
+  const endpoint = new URL(prefix + "/search", base.origin);
   endpoint.searchParams.set("q", String(query).slice(0, 600));
   endpoint.searchParams.set("format", "json");
   endpoint.searchParams.set("language", countryCode === "IR" ? "fa" : "en");
