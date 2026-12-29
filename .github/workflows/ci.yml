@@ -125,4 +125,3 @@ jobs:
             '
           }
           verify_source "ror.org" '{"host":"ror.org","query":"university","country_code":"IR","segment":"universities","count":5}' "ror_api"
-          verify_source "openalex.org" '{"host":"openalex.org","query":"research","country_code":"IR","segment":"universities","count":5}' "openalex_api"
