@@ -10,7 +10,7 @@ select ok(
 select is(
   (select count(*)::integer from pg_policies
    where schemaname='public' and tablename in ('ai_market_sources','ai_market_evidence')),
-  5,
+  6,
   'source registry is admin-managed and evidence is admin-readable'
 );
 select ok(
