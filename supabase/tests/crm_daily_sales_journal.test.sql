@@ -1,5 +1,5 @@
 begin;
-select plan(12);
+select plan(13);
 
 select has_table('public','crm_daily_reports','daily sales report journal exists');
 select has_column('public','crm_daily_reports','raw_report','original narrative is retained');
@@ -12,6 +12,7 @@ select ok(exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronames
 select has_table('public','crm_daily_report_activities','approved report activities have idempotent links');
 select has_column('public','crm_activities','assigned_to_name','each activity retains its salesperson display name');
 select ok(exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='approve_crm_daily_report'), 'human approval RPC exists');
+select ok(exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='retry_crm_daily_report_ai'), 'AI report retry RPC exists');
 select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='crm_activities' and policyname='Sales team reads shared CRM activities'), 'sales team can read shared interaction history');
 
 select * from finish();
