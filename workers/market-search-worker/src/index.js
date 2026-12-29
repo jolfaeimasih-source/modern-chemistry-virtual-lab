@@ -89,10 +89,11 @@ async function searchRor(countryCode, segment, count) {
   };
 }
 
-async function searchOpenAlex(countryCode, segment, count) {
+async function searchOpenAlex(countryCode, segment, count, apiKey) {
   const term = SEGMENT_TERMS[segment]?.openalex ?? SEGMENT_TERMS.all.openalex;
   const url = new URL("https://api.openalex.org/institutions");
   url.searchParams.set("filter", "country_code:" + countryCode);
+  url.searchParams.set("api_key", apiKey);
   url.searchParams.set("search", term);
   url.searchParams.set("per-page", String(Math.min(50, Math.max(5, count))));
   url.searchParams.set("select", "id,display_name,homepage_url,ror,works_count,cited_by_count,type,country_code");
@@ -133,6 +134,9 @@ export default {
     if (!ALLOWED_HOSTS.has(host) || !/^[A-Z]{2}$/.test(countryCode) || !SEGMENT_TERMS[segment] || !query) {
       return json({ ok: false, error: "invalid_search_scope" }, 400);
     }
+    if (host === "openalex.org" && !env.OPENALEX_API_KEY) {
+      return json({ ok: false, error: "openalex_api_key_required" }, 503);
+    }
 
     const ip = request.headers.get("cf-connecting-ip") || "unknown";
     const rateKey = new Request("https://rate-limit.internal/" + encodeURIComponent(ip));
@@ -159,7 +163,7 @@ export default {
         results = ror.results;
         diagnostics = ror.diagnostics;
       } else {
-        results = await searchOpenAlex(countryCode, segment, count);
+        results = await searchOpenAlex(countryCode, segment, count, env.OPENALEX_API_KEY);
       }
       const payload = {
         ok: true,
