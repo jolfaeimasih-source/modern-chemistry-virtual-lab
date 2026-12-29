@@ -11,9 +11,10 @@ export async function createCrmContact(formData) {
   const fullName = value(formData, 'fullName', 160);
   if (!fullName) throw new Error('نام مخاطب الزامی است.');
   const supabase = await createClient();
+  const companyName = value(formData, 'companyName', 200) || null;
   const { error } = await supabase.from('crm_contacts').insert({
     full_name: fullName,
-    company_name: value(formData, 'companyName', 200) || null,
+    company_name: companyName,
     email: value(formData, 'email', 254).toLowerCase() || null,
     phone: value(formData, 'phone', 40) || null,
     contact_type: value(formData, 'contactType', 20) || 'lead',
