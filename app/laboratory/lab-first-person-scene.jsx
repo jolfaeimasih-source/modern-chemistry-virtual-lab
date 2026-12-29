@@ -370,12 +370,13 @@ function buildAdaptiveEquipmentGroup(environment) {
   return group;
 }
 
-export default function Lab3DScene({ onSelectStation, environment = null }) {
+export default function Lab3DScene({ onSelectStation, onEquipmentInteract, environment = null }) {
   const mountRef = useRef(null);
   const sceneRef = useRef(null);
   const interactablesRef = useRef(null);
   const adaptiveGroupRef = useRef(null);
   const callbackRef = useRef(onSelectStation);
+  const equipmentCallbackRef = useRef(onEquipmentInteract);
   const [locked, setLocked] = useState(false);
   const [mobileActive, setMobileActive] = useState(false);
   const [touchDevice, setTouchDevice] = useState(false);
@@ -389,6 +390,7 @@ export default function Lab3DScene({ onSelectStation, environment = null }) {
   const [error, setError] = useState('');
 
   useEffect(() => { callbackRef.current = onSelectStation; }, [onSelectStation]);
+  useEffect(() => { equipmentCallbackRef.current = onEquipmentInteract; }, [onEquipmentInteract]);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -613,6 +615,12 @@ export default function Lab3DScene({ onSelectStation, environment = null }) {
           return;
         }
         if (target.userData?.pickable) {
+          const equipmentLabel = String(target.userData.label || '');
+          const handledByExperiment = equipmentCallbackRef.current?.({ label: equipmentLabel, station: target.userData.station || null }) === true;
+          if (handledByExperiment) {
+            setMessage('تعامل با ' + equipmentLabel + ' به موتور محاسباتی آزمایش ارسال شد.');
+            return;
+          }
           scene.remove(target);
           camera.add(target);
           target.position.set(0.28, -0.22, -0.68);

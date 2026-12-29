@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { calculateStrongAcidBaseTitration } from '../../../../lib/chemistry/strong-acid-base-titration.mjs';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Lab3DScene from '../../../laboratory/lab-first-person-scene';
+import { calculateNaOHPreparationMass, calculateStrongAcidBaseTitration } from '../../../../lib/chemistry/strong-acid-base-titration.mjs';
 import { createTitrationRun, updateTitrationRun } from './actions';
 
 const initialParameters = { acidConcentration: 0.1, acidVolumeMl: 25, baseConcentration: 0.1, stepVolumeMl: 0.5 };
@@ -43,6 +44,18 @@ export default function TitrationLab({ recentRuns }) {
   const busyRef = useRef(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [sceneInteractionMessage, setSceneInteractionMessage] = useState('برای شروع، آزمایش را آغاز کنید؛ سپس نمونه را با پیپت منتقل و با همزن یکنواخت کنید.');
+  const [sampleTransferred, setSampleTransferred] = useState(false);
+  const [sampleMixed, setSampleMixed] = useState(false);
+  const [weighingNote, setWeighingNote] = useState('جرم نظری NaOH پس از تعامل با ترازو نمایش داده می‌شود.');
+  const [reagentPrepared, setReagentPrepared] = useState(false);
+  const titrationSceneEnvironment = useMemo(() => ({
+    id: 'strong-acid-base-titration',
+    title: 'ایستگاه تیتراسیون اسید و باز',
+    stationKey: 'bench',
+    equipment: ['پیپت حجمی', 'ترازوی تحلیلی', 'همزن مغناطیسی', 'بورت آزمایشگاهی', 'pH متر'],
+    safety: 'این محیط صرفاً شبیه‌سازی آموزشی است؛ هیچ ماده فیزیکی جابه‌جا نمی‌شود.',
+  }), []);
 
   const equivalenceVolumeMl = parameters.acidConcentration * parameters.acidVolumeMl / parameters.baseConcentration;
   const last = observations.at(-1);
@@ -50,31 +63,110 @@ export default function TitrationLab({ recentRuns }) {
 
   function changeParameter(key, value) {
     setParameters((previous) => ({ ...previous, [key]: Number(value) }));
+    if (key === 'baseConcentration') {
+      setWeighingNote('جرم نظری NaOH پس از تعامل با ترازو نمایش داده می‌شود.');
+      setReagentPrepared(false);
+    }
   }
 
   async function begin() {
+    if (!reagentPrepared) {
+      setSceneInteractionMessage('ابتدا با ترازوی تحلیلی جرم نظری NaOH را محاسبه و مرحله آماده‌سازی تیترکننده را تکمیل کنید.');
+      return;
+    }
     setError(''); setNotice('');
     const first = calculateStrongAcidBaseTitration({ ...parameters, addedBaseVolumeMl: 0 });
     setBusy(true); busyRef.current = true;
-    const result = await createTitrationRun(parameters, { addedBaseVolumeMl: 0, pH: first.pH, region: first.region });
-    setBusy(false); busyRef.current = false;
+    let result;
+    try {
+      result = await createTitrationRun(parameters, { addedBaseVolumeMl: 0, pH: first.pH, region: first.region });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'ثبت اجرای آزمایش ناموفق بود.');
+      return;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
     if (result.error) { setError(result.error); return; }
     setRun({ id: result.id, status: 'in_progress' });
+    setSampleTransferred(false); setSampleMixed(false);
+    setSceneInteractionMessage('اجرا آغاز شد. ابتدا با پیپت حجم نمونه را به ارلن منتقل کنید.');
     setObservations([{ addedBaseVolumeMl: 0, pH: first.pH, region: first.region }]);
     setRunning(false); setNotice('آزمایش آغاز و در سوابق شما ذخیره شد.');
   }
 
   async function addStep() {
     if (!run || busyRef.current) return;
+    if (!sampleTransferred || !sampleMixed) {
+      setSceneInteractionMessage('برای افزودن تیترکننده، ابتدا انتقال نمونه با پیپت و یکنواخت‌سازی با همزن را انجام دهید.');
+      return;
+    }
     const added = last.addedBaseVolumeMl + parameters.stepVolumeMl;
     if (added > equivalenceVolumeMl * 2.5) { setRunning(false); setNotice('حجم بیشینه این اجرای آزمایش رسید. برای ادامه، آزمایش را از نو با پارامترهای تازه آغاز کنید.'); return; }
     const point = calculateStrongAcidBaseTitration({ ...parameters, addedBaseVolumeMl: added });
     const next = [...observations, { addedBaseVolumeMl: added, pH: point.pH, region: point.region }];
     busyRef.current = true; setBusy(true);
-    const result = await updateTitrationRun(run.id, next, run.status);
-    busyRef.current = false; setBusy(false);
+    let result;
+    try {
+      result = await updateTitrationRun(run.id, next, run.status);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'ذخیره گام آزمایش ناموفق بود.');
+      setRunning(false);
+      return;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
     if (result.error) { setError(result.error); setRunning(false); return; }
     setObservations(next); setError('');
+  }
+
+  function handleEquipmentInteract({ label }) {
+    const equipment = String(label || '').toLocaleLowerCase('fa');
+    if (equipment.includes('ترازو')) {
+      const theoreticalMass = calculateNaOHPreparationMass({ concentrationMolL: parameters.baseConcentration, finalVolumeMl: 100 });
+      setWeighingNote(`برای تهیه ۱۰۰ میلی‌لیتر NaOH با غلظت ${fmt(parameters.baseConcentration, 3)} مولار، جرم نظری NaOH خالص ${fmt(theoreticalMass, 3)} گرم است. این مقدار محاسباتی است و اصلاح خلوص/جذب رطوبت را شامل نمی‌شود.`);
+      setReagentPrepared(true);
+      setSceneInteractionMessage('ترازو: جرم نظری ماده برای تهیه محلول تیترکننده محاسبه شد.');
+      return true;
+    }
+    if (equipment.includes('پیپت')) {
+      if (!run) { setSceneInteractionMessage('ابتدا آزمایش را شروع کنید؛ سپس پیپت برای انتقال نمونه فعال می‌شود.'); return true; }
+      if (run.status === 'completed') { setSceneInteractionMessage('این اجرا پایان یافته است؛ برای انتقال نمونه، اجرای تازه آغاز کنید.'); return true; }
+      setSampleTransferred(true);
+      setSceneInteractionMessage(`پیپت: ${fmt(parameters.acidVolumeMl)} میلی‌لیتر نمونه اسیدی به‌صورت شبیه‌سازی‌شده به ارلن منتقل شد.`);
+      return true;
+    }
+    if (equipment.includes('همزن')) {
+      if (!run) { setSceneInteractionMessage('ابتدا آزمایش را شروع کنید؛ سپس همزن را برای یکنواخت‌سازی نمونه به‌کار ببرید.'); return true; }
+      if (!sampleTransferred) { setSceneInteractionMessage('ابتدا نمونه را با پیپت به ارلن منتقل کنید.'); return true; }
+      setSampleMixed(true);
+      setSceneInteractionMessage('همزن: نمونه یکنواخت شد و برای افزودن تیترکننده آماده است.');
+      return true;
+    }
+    if (equipment.includes('ph')) {
+      if (!run || !last) { setSceneInteractionMessage('پس از شروع آزمایش، pH متر می‌تواند مقدار محاسبه‌شده را نمایش دهد.'); return true; }
+      if (!sampleTransferred || !sampleMixed) { setSceneInteractionMessage('برای اندازه‌گیری معتبر، ابتدا نمونه را منتقل و یکنواخت کنید.'); return true; }
+      const reading = calculateStrongAcidBaseTitration({ ...parameters, addedBaseVolumeMl: last.addedBaseVolumeMl });
+      setSceneInteractionMessage(`pH متر: قرائت شبیه‌سازی‌شده ${fmt(reading.pH, 3)}؛ حجم NaOH افزوده ${fmt(last.addedBaseVolumeMl, 3)} میلی‌لیتر.`);
+      return true;
+    }
+    if (!equipment.includes('بورت')) return false;
+    if (!run) {
+      setSceneInteractionMessage('ابتدا آزمایش را از بخش تنظیم پارامترها شروع کنید؛ سپس با پیپت نمونه را منتقل و با همزن یکنواخت کنید.');
+      return true;
+    }
+    if (run.status === 'completed') {
+      setSceneInteractionMessage('این اجرا پایان یافته است. برای استفاده دوباره از بورت، یک اجرای تازه آغاز کنید.');
+      return true;
+    }
+    if (busyRef.current) {
+      setSceneInteractionMessage('در حال ثبت گام قبلی هستیم؛ لحظه‌ای صبر کنید.');
+      return true;
+    }
+    setSceneInteractionMessage(`تعامل با ${label}: افزودن ${fmt(parameters.stepVolumeMl)} میلی‌لیتر NaOH به مدل محاسباتی.`);
+    void addStep();
+    return true;
   }
 
   useEffect(() => {
@@ -84,14 +176,23 @@ export default function TitrationLab({ recentRuns }) {
   });
 
   async function setRunStatus(status) {
-    if (!run || busyRef.current) return;
+    if (!run || busyRef.current) return false;
     setError(''); busyRef.current = true; setBusy(true);
-    const result = await updateTitrationRun(run.id, observations, status);
-    busyRef.current = false; setBusy(false);
-    if (result.error) { setError(result.error); return; }
+    let result;
+    try {
+      result = await updateTitrationRun(run.id, observations, status);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'به‌روزرسانی وضعیت آزمایش ناموفق بود.');
+      return false;
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+    if (result.error) { setError(result.error); return false; }
     setRun((current) => ({ ...current, status }));
-    setRunning(status === 'in_progress' && false);
-    if (status === 'completed') { setRunning(false); setNotice('گزارش نهایی آزمایش در سوابق شما ثبت شد.'); }
+    if (status !== 'in_progress') setRunning(false);
+    if (status === 'completed') setNotice('گزارش نهایی آزمایش در سوابق شما ثبت شد.');
+    return true;
   }
 
   return <div className="lab-workbench">
@@ -106,17 +207,29 @@ export default function TitrationLab({ recentRuns }) {
       </div>
       <div className="lab-reagent-summary"><span>بورت: NaOH با غلظت {fmt(parameters.baseConcentration, 3)} mol/L</span><strong>حجم نظری هم‌ارزی: {fmt(equivalenceVolumeMl)} mL</strong></div>
       <div className="lab-actions">
-        {!run && <button className="lab-primary-button" onClick={begin} disabled={busy}>شروع آزمایش</button>}
-        {run && <><button className="lab-primary-button" onClick={addStep} disabled={busy || run.status === 'completed'}>افزودن {fmt(parameters.stepVolumeMl)} mL</button>
-          {!running && run.status !== 'completed' && <button className="lab-secondary-button" onClick={() => setRunning(true)} disabled={busy}>ادامه خودکار</button>}
+        {!run && <button className="lab-primary-button" onClick={begin} disabled={busy || !reagentPrepared}>شروع آزمایش</button>}
+        {run && <><button className="lab-primary-button" onClick={addStep} disabled={busy || run.status === 'completed' || !sampleTransferred || !sampleMixed}>افزودن {fmt(parameters.stepVolumeMl)} mL</button>
+          {!running && run.status !== 'completed' && <button className="lab-secondary-button" onClick={() => setRunning(true)} disabled={busy || !sampleTransferred || !sampleMixed}>ادامه خودکار</button>}
           {running && <button className="lab-secondary-button" onClick={() => { setRunning(false); void setRunStatus('paused'); }} disabled={busy}>توقف موقت</button>}
-          {run.status === 'paused' && !running && <button className="lab-secondary-button" onClick={() => { void setRunStatus('in_progress').then(() => setRunning(true)); }} disabled={busy}>ازسرگیری</button>}
+          {run.status === 'paused' && !running && <button className="lab-secondary-button" onClick={async () => { const resumed = await setRunStatus('in_progress'); if (resumed) setRunning(true); }} disabled={busy || !sampleTransferred || !sampleMixed}>ازسرگیری</button>}
           {run.status !== 'completed' && <button className="lab-secondary-button" onClick={() => void setRunStatus('completed')} disabled={busy}>پایان و ثبت گزارش</button>}
-          <button className="lab-text-button" onClick={() => { setRun(null); setObservations([]); setRunning(false); setNotice('آماده اجرای تازه؛ اجرای قبلی در سوابق باقی می‌ماند.'); setError(''); }}>شروع مجدد</button>
+          <button className="lab-text-button" onClick={() => { setRun(null); setObservations([]); setRunning(false); setSampleTransferred(false); setSampleMixed(false); setNotice('آماده اجرای تازه؛ اجرای قبلی در سوابق باقی می‌ماند.'); setError(''); setSceneInteractionMessage('برای شروع، آزمایش را آغاز کنید؛ سپس نمونه را با پیپت منتقل و با همزن یکنواخت کنید.'); }}>شروع مجدد</button>
         </>}
       </div>
       {notice && <p className="lab-notice" role="status">{notice}</p>}
       {error && <p className="lab-error" role="alert">{error}</p>}
+    </section>
+
+    <section className="lab-panel lab-titration-scene-panel">
+      <div className="lab-section-title"><div><span className="lab-kicker">تعامل سه‌بعدی · ابزار متصل به موتور علمی</span><h2>ایستگاه واقعی‌نمای تیتراسیون</h2></div></div>
+      <p className="lab-model-note">ترازو جرم نظری NaOH را برای تهیه محلول محاسبه می‌کند؛ پیپت انتقال نمونه را ثبت می‌کند؛ همزن نمونه را یکنواخت می‌کند؛ بورت تیترکننده را گام‌به‌گام می‌افزاید و pH متر مقدار محاسبه‌شده موتور علمی را نشان می‌دهد. تعامل‌ها شبیه‌سازی آموزشی‌اند و ابزار فیزیکی را کنترل نمی‌کنند.</p>
+      <div className="lab-titration-preparation" aria-label="وضعیت آماده‌سازی آزمایش">
+        <div className={weighingNote.startsWith('برای تهیه') ? 'is-ready' : ''}><strong>۱ · آماده‌سازی تیترکننده</strong><span>{weighingNote}</span></div>
+        <div className={sampleTransferred ? 'is-ready' : ''}><strong>۲ · انتقال نمونه با پیپت</strong><span>{sampleTransferred ? 'حجم نمونه منتقل شد.' : 'در انتظار تعامل با پیپت حجمی.'}</span></div>
+        <div className={sampleMixed ? 'is-ready' : ''}><strong>۳ · یکنواخت‌سازی</strong><span>{sampleMixed ? 'نمونه یکنواخت و آماده تیتر است.' : 'پس از انتقال نمونه، همزن را فعال کنید.'}</span></div>
+      </div>
+      <Lab3DScene environment={titrationSceneEnvironment} onEquipmentInteract={handleEquipmentInteract} />
+      <p className="lab-chart-caption" role="status">{sceneInteractionMessage}</p>
     </section>
 
     <div className="lab-reading-grid">

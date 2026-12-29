@@ -438,3 +438,13 @@
  .lab-guide-summary{min-height:56px;padding:9px 11px}
  .lab-guide-content{padding:10px}
 }
+
+/* Titration workflow: preparation steps and instrument feedback */
+.lab-titration-preparation{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0 15px}
+.lab-titration-preparation>div{display:grid;align-content:start;gap:6px;min-width:0;padding:11px 12px;border:1px solid #315566;border-radius:11px;background:#0b2230}
+.lab-titration-preparation strong{font-size:11px;color:#d9eeea}
+.lab-titration-preparation span{font-size:10px;line-height:1.75;color:#a8c0c1}
+.lab-titration-preparation>div.is-ready{border-color:#3e9785;background:#10352f}
+.lab-titration-preparation>div.is-ready strong{color:#b9f4e3}
+.lab-titration-scene-panel .lab-first-person{margin-top:8px}
+@media(max-width:720px){.lab-titration-preparation{grid-template-columns:1fr}.lab-titration-preparation>div{padding:10px}}
