@@ -33,6 +33,10 @@ owner, org_admin, lab_manager, researcher, teacher, student, staff, billing_mana
 4. مقادیر NEXT_PUBLIC_SUPABASE_URL و NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY را از پروژه Supabase وارد کنید.
 5. اجرا: npm run dev
 
+## مدیریت دسترسی‌ها و اتصال سرویس‌ها
+- دفترچه رسمی سرویس‌ها، روش اتصال، حساب‌ها، راهنمای بازیابی و شناسه محل نگهداری امن اسرار: [docs/access-management/README.md](docs/access-management/README.md).
+- رمزها، API Keyها، توکن‌ها و کدهای بازیابی هرگز نباید در Git ثبت شوند؛ آن‌ها را فقط در Password Manager نگهداری کنید.
+
 ## امنیت
 - نقش‌های سراسری در auth.users.raw_app_meta_data نگهداری می‌شوند؛ user_metadata مبنای مجوزدهی نیست.
 - عضویت و نقش سازمانی در organization_members نگهداری می‌شود.
