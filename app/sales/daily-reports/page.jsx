@@ -50,6 +50,7 @@ export default async function SalesDailyReportsPage({ searchParams }) {
           <div className="finance-contract-wide"><button className="submit" type="submit">ثبت گزارش روزانه</button></div>
         </form>
         <p className="finance-notice">نام مشتری، شرکت، محصول، اطلاعات ردوبدل‌شده، قیمت یا پیش‌فاکتور، نتیجه مذاکره و اقدام بعدی باید فقط از متن شما استخراج شوند. سیستم بدون تأیید شما مشتری جدید یا فعالیت قطعی ایجاد نمی‌کند.</p>
+        <p className="finance-notice">تحلیل ساختاریافته از طریق عامل فروش و Qwen محلی انجام می‌شود. اگر پردازشگر محلی در دسترس نباشد، متن اصلی محفوظ می‌ماند و وضعیت گزارش در همین صفحه نمایش داده می‌شود.</p>
       </section>
 
       <section className="finance-panel">
