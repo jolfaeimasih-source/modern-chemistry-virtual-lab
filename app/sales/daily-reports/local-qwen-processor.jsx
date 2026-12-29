@@ -130,7 +130,7 @@ export default function LocalQwenReportProcessor({ reportId, preferredModel }) {
           ? error.message
           : code === 'ollama_timeout'
             ? 'پردازش بیش از پنج دقیقه طول کشید و متوقف شد. می‌توانید دوباره تلاش کنید.'
-            : 'اتصال به Ollama برقرار نشد. مطمئن شوید Ollama روی همین دستگاه اجراست و دسترسی مرورگر به دامنه آزمایشگاه مجاز شده است.';
+            : 'اتصال به Ollama برقرار نشد. مطمئن شوید Ollama روی همین دستگاه اجراست؛ اگر مرورگر برای دسترسی به شبکه محلی اجازه خواست، آن را تأیید کنید.';
       if (claimed?.id && claimed?.run_id) {
         try {
           await completeCrmDailyReportLocalAi({
@@ -155,7 +155,7 @@ export default function LocalQwenReportProcessor({ reportId, preferredModel }) {
         {busy ? 'در حال پردازش با Qwen…' : status === 'done' ? 'پردازش دوباره با Qwen' : 'پردازش با Qwen روی این دستگاه'}
       </button>
       {message ? <small aria-live="polite">{message}</small> : null}
-      <small>پردازش روی رایانه‌ای انجام می‌شود که این صفحه را باز کرده‌اید؛ فقط پیش‌نویس ساختاریافته به CRM ارسال می‌شود.</small>
+      <small>پردازش روی همین رایانه انجام می‌شود؛ فقط پیش‌نویس ساختاریافته به CRM ارسال می‌شود. در اولین اتصال، مجوز شبکه محلی مرورگر را تأیید کنید.</small>
     </div>
   );
 }
