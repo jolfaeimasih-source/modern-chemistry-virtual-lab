@@ -34,8 +34,10 @@ select ok(
   'market discovery lookup indexes exist'
 );
 select ok(
-  (select count(*) = 0 from public.ai_market_sources),
-  'new source registry starts empty and disabled until administrators curate trusted domains'
+  (select count(*) = 1 from public.ai_market_sources where source_key = 'ror_registry' and enabled = true)
+  and (select count(*) = 1 from public.ai_market_sources where source_key = 'openalex_institutions' and enabled = false)
+  and (select count(*) = 5 from public.ai_market_sources where source_key in ('labsnet','iccima','tpo','isipo','saorg') and enabled = false),
+  'only the approved CC0 ROR registry is enabled; OpenAlex and unreviewed candidate sources remain disabled'
 );
 select * from finish();
 rollback;
