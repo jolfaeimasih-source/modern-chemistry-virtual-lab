@@ -11,9 +11,37 @@ export async function createCrmContact(formData) {
   const fullName = value(formData, 'fullName', 160);
   if (!fullName) throw new Error('نام مخاطب الزامی است.');
   const supabase = await createClient();
+  const companyName = value(formData, 'companyName', 200) || null;
+  let accountId = null;
+  if (companyName) {
+    const normalizedName = companyName.normalize('NFKC')
+      .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک')
+      .replace(/\s+/g, ' ').trim().toLocaleLowerCase('fa');
+    const { data: existingAccount, error: accountLookupError } = await supabase
+      .from('crm_accounts').select('id').eq('normalized_name', normalizedName).maybeSingle();
+    if (accountLookupError) throw new Error(accountLookupError.message);
+    accountId = existingAccount?.id || null;
+    if (!accountId) {
+      const { data: createdAccount, error: accountCreateError } = await supabase
+        .from('crm_accounts')
+        .insert({ name: companyName, assigned_to: claims.sub, created_by: claims.sub })
+        .select('id').single();
+      if (accountCreateError?.code === '23505') {
+        const { data: racedAccount, error: racedLookupError } = await supabase
+          .from('crm_accounts').select('id').eq('normalized_name', normalizedName).maybeSingle();
+        if (racedLookupError || !racedAccount) throw new Error(racedLookupError?.message || 'پرونده شرکت هم‌زمان ایجاد شد؛ دوباره تلاش کنید.');
+        accountId = racedAccount.id;
+      } else if (accountCreateError) {
+        throw new Error(accountCreateError.message);
+      } else {
+        accountId = createdAccount.id;
+      }
+    }
+  }
   const { error } = await supabase.from('crm_contacts').insert({
     full_name: fullName,
-    company_name: value(formData, 'companyName', 200) || null,
+    company_name: companyName,
+    account_id: accountId,
     email: value(formData, 'email', 254).toLowerCase() || null,
     phone: value(formData, 'phone', 40) || null,
     contact_type: value(formData, 'contactType', 20) || 'lead',
