@@ -211,3 +211,74 @@ export async function reviewIntelligenceApproval(formData) {
     ? '/admin/intelligence?approval_approved=1'
     : '/admin/intelligence?approval_rejected=1');
 }
+
+
+export async function saveMarketSource(formData) {
+  await requireRole(['admin']);
+  const sourceKey = String(formData.get('source_key') ?? '').trim().toLowerCase();
+  const displayName = String(formData.get('display_name') ?? '').trim().slice(0, 160);
+  const baseUrlText = String(formData.get('base_url') ?? '').trim();
+  const countryCode = String(formData.get('country_code') ?? 'IR').trim().toUpperCase();
+  const targetSegments = formData.getAll('target_segments').map((value) => String(value));
+  const trustWeight = Number(formData.get('trust_weight') ?? 0.5);
+  const allowedSegments = ['laboratories', 'universities', 'industrial_qc', 'schools', 'medical_labs', 'all'];
+  let baseUrl;
+  try { baseUrl = new URL(baseUrlText); } catch { redirect('/admin/intelligence?source_error=url'); }
+  if (!/^[a-z][a-z0-9_]{1,63}$/.test(sourceKey)
+      || displayName.length < 2
+      || baseUrl.protocol !== 'https:'
+      || baseUrl.username || baseUrl.password
+      || !/^[A-Z]{2}$/.test(countryCode)
+      || !targetSegments.length
+      || targetSegments.some((segment) => !allowedSegments.includes(segment))
+      || !Number.isFinite(trustWeight) || trustWeight < 0 || trustWeight > 1) {
+    redirect('/admin/intelligence?source_error=invalid');
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.from('ai_market_sources').upsert({
+    source_key: sourceKey,
+    display_name: displayName,
+    base_url: baseUrl.origin,
+    country_code: countryCode,
+    target_segments: [...new Set(targetSegments)],
+    trust_weight: trustWeight,
+    enabled: formData.get('enabled') === 'on',
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'source_key' });
+
+  if (error) {
+    console.error('Market source save failed:', error.code || 'unknown');
+    redirect('/admin/intelligence?source_error=save');
+  }
+  revalidatePath('/admin/intelligence');
+  redirect('/admin/intelligence?source_saved=1');
+}
+
+export async function runMarketDiscoveryWorker() {
+  await requireRole(['admin']);
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const workerSecret = process.env.MARKET_DISCOVERY_WORKER_SECRET;
+  if (!supabaseUrl || !workerSecret) redirect('/admin/intelligence?worker_error=config');
+
+  let response;
+  try {
+    response = await fetch(new URL('/functions/v1/market-discovery-worker', supabaseUrl), {
+      method: 'POST',
+      headers: { 'x-market-worker-secret': workerSecret, 'content-type': 'application/json' },
+      body: '{}',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(60000),
+    });
+  } catch {
+    redirect('/admin/intelligence?worker_error=unavailable');
+  }
+
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = String(payload?.error ?? 'failed');
+    redirect('/admin/intelligence?worker_error=' + (error === 'market_source_registry_empty' ? 'sources' : 'failed'));
+  }
+  revalidatePath('/admin/intelligence');
+  redirect(payload?.idle ? '/admin/intelligence?worker_idle=1' : '/admin/intelligence?worker_completed=1');
+}

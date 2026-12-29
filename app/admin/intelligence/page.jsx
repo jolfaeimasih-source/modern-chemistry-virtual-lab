@@ -1,6 +1,6 @@
 import { requireRole } from '../../../lib/auth/guards';
 import { createClient } from '../../../lib/supabase/server';
-import { enqueueIntelligenceTask, enqueueMarketDiscoveryTask, processLocalIntelligenceTask, reviewIntelligenceApproval } from './actions';
+import { enqueueIntelligenceTask, enqueueMarketDiscoveryTask, processLocalIntelligenceTask, reviewIntelligenceApproval, saveMarketSource, runMarketDiscoveryWorker } from './actions';
 import VoicePanel from './voice-panel';
 
 const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
@@ -8,6 +8,9 @@ const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
 const notices = {
   task_queued: 'وظیفه با موفقیت در صف ثبت شد.',
   task_completed: 'پردازش محلی با موفقیت انجام شد و نتیجه ذخیره شد.',
+  source_saved: 'منبع عمومی ذخیره شد. فقط منابع فعال در جست‌وجو استفاده می‌شوند.',
+  worker_completed: 'یک مأموریت کشف بازار پردازش شد؛ یافته‌ها برای بررسی انسانی ثبت شدند.',
+  worker_idle: 'در حال حاضر مأموریت آماده‌ای در صف وجود ندارد.',
   approval_approved: 'نقشه/درخواست تأیید شد. اگر وظیفه متصل در انتظار تأیید بود، به صف اجرا منتقل شد.',
   approval_rejected: 'نقشه/درخواست رد شد و اگر وظیفه متصل منتظر تأیید بود، لغو شد.',
   approval_invalid: 'درخواست تأیید معتبر نیست.',
@@ -21,26 +24,35 @@ const notices = {
   ollama_unavailable: 'موتور Ollama در دسترس نیست یا زمان پاسخ‌گویی تمام شد. موتور محلی را اجرا و دوباره تلاش کنید.',
   ollama_empty_response: 'مدل محلی پاسخ متنی برنگرداند.',
   finish: 'پاسخ مدل دریافت شد، اما ثبت نتیجه در پایگاه داده کامل نشد.',
+  url: 'نشانی منبع باید یک URL معتبر HTTPS باشد.',
+  source_invalid: 'اطلاعات منبع معتبر نیست.',
+  save: 'ذخیره منبع انجام نشد؛ دسترسی و ساختار دیتابیس را بررسی کنید.',
+  worker_config: 'کلید اجرای worker در تنظیمات امن برنامه ثبت نشده است.',
+  worker_sources: 'هیچ منبع عمومی فعال و مجازی برای این کشور/بخش ثبت نشده است.',
+  worker_failed: 'اجرای worker ناموفق بود؛ تنظیمات Edge Function و کلید جست‌وجو را بررسی کنید.',
+  worker_unavailable: 'سرویس تحقیقات بازار در دسترس نیست.'
 };
 
 export default async function IntelligencePage({ searchParams }) {
   const params = await searchParams;
   const claims = await requireRole(['admin']);
   const supabase = await createClient();
-  const [agents, tasks, approvals, research, runs, taskRuns] = await Promise.all([
+  const [agents, tasks, approvals, research, runs, taskRuns, sources] = await Promise.all([
     supabase.from('ai_agents').select('slug,display_name,category,description,enabled,autonomy_level').order('category'),
     supabase.from('ai_tasks').select('id,status,title,priority,created_at,result_payload').order('created_at', { ascending: false }).limit(8),
     supabase.from('ai_approvals').select('id,task_id,action_type,summary,details,status,created_at,expires_at,reviewed_at').order('created_at', { ascending: false }).limit(8),
     supabase.from('ai_market_research').select('id', { count: 'exact', head: true }),
     supabase.from('ai_agent_runs').select('id', { count: 'exact', head: true }),
     supabase.from('ai_agent_runs').select('task_id,status,error_code,error_message').not('error_code', 'is', null).order('created_at', { ascending: false }).limit(8),
+    supabase.from('ai_market_sources').select('source_key,display_name,base_url,country_code,target_segments,trust_weight,enabled').order('display_name'),
   ]);
-  const errors = [agents.error,tasks.error,approvals.error,research.error,runs.error,taskRuns.error].filter(Boolean);
+  const errors = [agents.error,tasks.error,approvals.error,research.error,runs.error,taskRuns.error,sources.error].filter(Boolean);
   const agentRows = agents.data ?? [];
   const taskRows = tasks.data ?? [];
   const approvalRows = approvals.data ?? [];
   const pendingCount = approvalRows.filter((item) => item.status === 'pending').length;
   const taskErrors = taskRuns.data ?? [];
+  const sourceRows = sources.data ?? [];
   const statusLabel = {queued:'در صف',planning:'در حال برنامه‌ریزی',running:'در حال اجرا',waiting_approval:'منتظر تأیید',succeeded:'موفق',failed:'ناموفق',cancelled:'لغوشده'};
   const approvalStatusLabel = {pending:'در انتظار تأیید',approved:'تأییدشده',rejected:'ردشده',expired:'منقضی‌شده',cancelled:'لغوشده'};
   const noticeKey = params?.task_error
@@ -55,9 +67,19 @@ export default async function IntelligencePage({ searchParams }) {
             ? 'approval_rejected'
             : params?.approval_error
               ? (String(params.approval_error) === 'invalid' ? 'approval_invalid' : String(params.approval_error))
-              : '';
+              : params?.source_saved === '1'
+                ? 'source_saved'
+                : params?.source_error
+                  ? (String(params.source_error) === 'url' ? 'url' : String(params.source_error) === 'invalid' ? 'source_invalid' : 'save')
+                  : params?.worker_completed === '1'
+                    ? 'worker_completed'
+                    : params?.worker_idle === '1'
+                      ? 'worker_idle'
+                      : params?.worker_error
+                        ? (String(params.worker_error) === 'config' ? 'worker_config' : String(params.worker_error) === 'sources' ? 'worker_sources' : String(params.worker_error) === 'unavailable' ? 'worker_unavailable' : 'worker_failed')
+                        : '';
   const noticeText = notices[noticeKey];
-  const isSuccess = noticeKey === 'task_queued' || noticeKey === 'task_completed';
+  const isSuccess = ['task_queued', 'task_completed', 'source_saved', 'worker_completed'].includes(noticeKey);
 
   return (
     <main className="workspace intelligence-shell">
@@ -81,8 +103,43 @@ export default async function IntelligencePage({ searchParams }) {
       </section>
       <VoicePanel />
       <section className="intelligence-section">
+        <div className="intelligence-section-heading"><div><span className="eyebrow">TRUSTED PUBLIC SOURCES</span><h2>مدیریت منابع مجاز تحقیقات بازار</h2></div></div>
+        <p className="intelligence-muted">فقط دامنه‌هایی که مدیر بررسی و فعال می‌کند قابل جست‌وجو هستند. آدرس‌های غیر HTTPS پذیرفته نمی‌شوند. یافته‌ها ابتدا «تأییدنشده» می‌مانند و به‌صورت خودکار وارد CRM یا برای کسی ارسال نمی‌شوند.</p>
+        <form action={saveMarketSource} className="intelligence-task-form">
+          <label>شناسه منبع<input name="source_key" required pattern="[a-z][a-z0-9_]{1,63}" placeholder="iran_lab_directory" /></label>
+          <label>نام نمایشی<input name="display_name" required maxLength={160} placeholder="فهرست رسمی آزمایشگاه‌ها" /></label>
+          <label>دامنه HTTPS<input name="base_url" type="url" required placeholder="https://example.ir" /></label>
+          <label>کشور<input name="country_code" required minLength={2} maxLength={2} defaultValue="IR" /></label>
+          <label>وزن اعتماد (۰ تا ۱)<input name="trust_weight" type="number" min="0" max="1" step="0.05" defaultValue="0.7" /></label>
+          <div className="intelligence-task-form-wide">
+            <span className="intelligence-muted">بخش‌های مجاز منبع</span>
+            <div className="intelligence-task-form">
+              <label><input type="checkbox" name="target_segments" value="laboratories" defaultChecked /> آزمایشگاه‌ها</label>
+              <label><input type="checkbox" name="target_segments" value="universities" /> دانشگاه‌ها و پژوهشگاه‌ها</label>
+              <label><input type="checkbox" name="target_segments" value="industrial_qc" /> صنعت و کنترل کیفیت</label>
+              <label><input type="checkbox" name="target_segments" value="schools" /> مدارس و مراکز آموزشی</label>
+              <label><input type="checkbox" name="target_segments" value="medical_labs" /> آزمایشگاه‌های تشخیص طبی</label>
+              <label><input type="checkbox" name="target_segments" value="all" /> همه بخش‌ها</label>
+            </div>
+            <label><input type="checkbox" name="enabled" /> فعال‌سازی پس از بررسی منبع</label>
+          </div>
+          <div className="intelligence-task-form-wide"><button type="submit" className="button-primary">ذخیره منبع عمومی</button></div>
+        </form>
+        <div className="intelligence-task-list">
+          {sourceRows.length === 0 ? <p className="intelligence-muted">هنوز منبعی ثبت نشده است؛ تا ثبت و فعال‌سازی منبع، موتور جست‌وجو اجرا نمی‌شود.</p> : sourceRows.map((source) => (
+            <article className="intelligence-task-row" key={source.source_key}>
+              <div><strong>{source.display_name}</strong><p className="intelligence-muted">{source.base_url} · {source.country_code} · {source.target_segments.join('، ')}</p></div>
+              <span className={source.enabled ? 'status-pill is-success' : 'status-pill'}>{source.enabled ? 'فعال' : 'غیرفعال'}</span>
+            </article>
+          ))}
+        </div>
+        <form action={runMarketDiscoveryWorker}>
+          <button type="submit" className="button-primary">اجرای یک مأموریت آماده در صف</button>
+        </form>
+      </section>
+      <section className="intelligence-section">
         <div className="intelligence-section-heading"><div><span className="eyebrow">MARKET LEAD DISCOVERY</span><h2>تعریف مأموریت کشف مشتریان بالقوه</h2></div></div>
-        <p className="intelligence-muted">این فرم یک مأموریت ساخت‌یافته برای عامل تحقیقات بازار در صف هوش مرکزی ثبت می‌کند. تا زمانی که اتصال‌دهنده منبع وب و worker جست‌وجو فعال و آزموده نشده باشد، ثبت مأموریت به معنی انجام جست‌وجوی واقعی یا تولید مشتری تأییدشده نیست.</p>
+        <p className="intelligence-muted">این فرم یک مأموریت ساخت‌یافته برای عامل تحقیقات بازار در صف هوش مرکزی ثبت می‌کند. پس از ثبت منابع مجاز و تنظیم کلیدهای اتصال worker، مأموریت با جست‌وجوی عمومی پردازش می‌شود؛ نتایج همچنان نیازمند بررسی انسانی هستند.</p>
         <form action={enqueueMarketDiscoveryTask} className="intelligence-task-form">
           <label>کشور (کد دوحرفی)<input name="country_code" required minLength={2} maxLength={2} defaultValue="IR" /></label>
           <label>استان / منطقه<input name="region" maxLength={120} placeholder="مثلاً تهران، اصفهان، خراسان رضوی" /></label>

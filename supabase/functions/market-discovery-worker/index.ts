@@ -1,0 +1,212 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { allowedHttpsUrl, buildDiscoveryQueries, scoreSearchEvidence, sourceHost } from "../_shared/market-discovery.mjs";
+
+const json = (body: Record<string, unknown>, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return mismatch === 0;
+}
+
+async function database(path: string, serviceKey: string, init: RequestInit = {}) {
+  const base = Deno.env.get("SUPABASE_URL") ?? "";
+  const response = await fetch(new URL("/rest/v1/" + path, base), {
+    ...init,
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      "content-type": "application/json",
+      Accept: "application/json",
+      ...(init.headers as Record<string, string> ?? {}),
+    },
+    signal: AbortSignal.timeout(25000),
+  });
+  const raw = await response.text();
+  let payload: any = null;
+  try { payload = raw ? JSON.parse(raw) : null; } catch { /* handled below */ }
+  if (!response.ok) throw new Error(`database_http_${response.status}`);
+  return payload;
+}
+
+async function searchBrave(query: string, countryCode: string, apiKey: string, count: number) {
+  const url = new URL("https://api.search.brave.com/res/v1/web/search");
+  url.searchParams.set("q", query);
+  url.searchParams.set("count", String(count));
+  url.searchParams.set("country", countryCode.toLowerCase());
+  url.searchParams.set("search_lang", countryCode === "IR" ? "fa" : "en");
+  const response = await fetch(url, {
+    headers: { "X-Subscription-Token": apiKey, Accept: "application/json" },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok) throw new Error(`search_provider_http_${response.status}`);
+  const payload = await response.json();
+  return Array.isArray(payload?.web?.results) ? payload.web.results : [];
+}
+
+async function finish(serviceKey: string, taskId: string, runId: string, succeeded: boolean, output: Record<string, unknown>, failureCode: string | null = null) {
+  await database("rpc/finish_market_discovery_task", serviceKey, {
+    method: "POST",
+    body: JSON.stringify({
+      target_task_id: taskId,
+      target_run_id: runId,
+      succeeded,
+      output,
+      failure_code: failureCode,
+      failure_message: failureCode ? "Market discovery worker could not complete this task. Review worker configuration and logs." : null,
+    }),
+  });
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
+
+  const expectedSecret = Deno.env.get("MARKET_DISCOVERY_WORKER_SECRET") ?? "";
+  const suppliedSecret = req.headers.get("x-market-worker-secret") ?? "";
+  if (!expectedSecret || !constantTimeEqual(suppliedSecret, expectedSecret)) {
+    return json({ ok: false, error: "unauthorized" }, 401);
+  }
+
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SECRET_KEY") ?? "";
+  const braveKey = Deno.env.get("BRAVE_SEARCH_API_KEY") ?? "";
+  if (!Deno.env.get("SUPABASE_URL") || !serviceKey || !braveKey) {
+    return json({ ok: false, error: "worker_secrets_not_configured", required: ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "BRAVE_SEARCH_API_KEY", "MARKET_DISCOVERY_WORKER_SECRET"] }, 503);
+  }
+
+  let task: any;
+  try {
+    const activeSources = await database("ai_market_sources?select=source_key&enabled=eq.true", serviceKey);
+    if (!Array.isArray(activeSources) || activeSources.length === 0) {
+      return json({ ok: false, error: "market_source_registry_empty" }, 409);
+    }
+    task = await database("rpc/claim_market_discovery_task", serviceKey, { method: "POST", body: "{}" });
+  } catch {
+    return json({ ok: false, error: "task_claim_failed" }, 500);
+  }
+  if (!task?.id || !task?.run_id) return json({ ok: true, idle: true, processed: 0 });
+
+  const taskId = String(task.id);
+  const runId = String(task.run_id);
+  try {
+    const input = task.input_payload ?? {};
+    const countryCode = String(input.country_code ?? "IR").trim().toUpperCase();
+    const region = String(input.region ?? "").trim().slice(0, 120);
+    const segment = String(input.target_segment ?? "all");
+    const allowedSegments = ["laboratories", "universities", "industrial_qc", "schools", "medical_labs", "all"];
+    if (!/^[A-Z]{2}$/.test(countryCode) || !allowedSegments.includes(segment)) throw new Error("invalid_task_input");
+
+    const sources = await database(
+      `ai_market_sources?select=source_key,display_name,base_url,country_code,target_segments,trust_weight&enabled=eq.true&country_code=eq.${countryCode}`,
+      serviceKey,
+    );
+    const eligibleSources = (Array.isArray(sources) ? sources : []).filter((source: any) =>
+      Array.isArray(source.target_segments) &&
+      (source.target_segments.length === 0 || source.target_segments.includes("all") || source.target_segments.includes(segment)) &&
+      sourceHost(source.base_url),
+    ).slice(0, 10);
+    if (!eligibleSources.length) throw new Error("market_source_registry_empty");
+
+    const keywords = Array.isArray(input.keywords) ? input.keywords.map((x: unknown) => String(x).trim()).filter(Boolean).slice(0, 20) : [];
+    const productCategories = Array.isArray(input.product_categories) ? input.product_categories.map((x: unknown) => String(x).trim()).filter(Boolean).slice(0, 20) : [];
+    const queries = buildDiscoveryQueries({ keywords, productCategories, region, segment });
+    if (!queries.length) throw new Error("market_discovery_query_empty");
+    const maxResults = Math.max(5, Math.min(100, Number.isInteger(input.max_results) ? input.max_results : 25));
+    const seen = new Set<string>();
+    const saved: Array<Record<string, unknown>> = [];
+
+    for (const source of eligibleSources) {
+      if (saved.length >= maxResults) break;
+      const host = sourceHost(source.base_url);
+      if (!host) continue;
+      for (const query of queries) {
+        if (saved.length >= maxResults) break;
+        const results = await searchBrave(`site:${host} ${query}`, countryCode, braveKey, Math.min(20, maxResults - saved.length));
+        for (const result of results) {
+          if (saved.length >= maxResults) break;
+          const safeUrl = allowedHttpsUrl(result?.url, [host]);
+          const title = typeof result?.title === "string" ? result.title.trim().slice(0, 500) : "";
+          const snippet = typeof result?.description === "string" ? result.description.trim().slice(0, 4000) : "";
+          if (!safeUrl || !title || !snippet || seen.has(safeUrl)) continue;
+          seen.add(safeUrl);
+
+          const score = scoreSearchEvidence({
+            title, snippet, keywords, productCategories, segment,
+            trustWeight: Number(source.trust_weight ?? 0.5),
+          });
+          const researchRows = await database("ai_market_research", serviceKey, {
+            method: "POST",
+            headers: { Prefer: "return=representation" },
+            body: JSON.stringify([{
+              task_id: taskId,
+              country_code: countryCode,
+              region: region || null,
+              target_segment: segment,
+              entity_name: title,
+              source_url: safeUrl,
+              source_name: source.display_name,
+              findings: snippet,
+              demand_signals: {
+                matched_keywords: score.matchedKeywords,
+                matched_product_categories: score.matchedCategories,
+                matched_segment_terms: score.matchedSegmentTerms,
+                scoring_reasons: score.reasons,
+                recommended_next_step: "بررسی دستی هویت مجموعه، اطلاعات تماس و نیاز واقعی پیش از ایجاد سرنخ CRM",
+                outbound_contact_allowed: false,
+                crm_auto_create: false,
+              },
+              product_categories: productCategories,
+              confidence: score.confidence,
+              verification_status: "unverified",
+              created_by_agent: "market_intelligence",
+            }]),
+          });
+          const researchId = researchRows?.[0]?.id;
+          if (!researchId) throw new Error("market_research_insert_failed");
+
+          await database("ai_market_evidence", serviceKey, {
+            method: "POST",
+            body: JSON.stringify([{
+              research_id: researchId,
+              task_id: taskId,
+              source_key: source.source_key,
+              source_url: safeUrl,
+              source_domain: new URL(safeUrl).hostname,
+              title,
+              snippet,
+              relevance_score: score.confidence,
+              evidence_metadata: {
+                search_provider: "brave",
+                matched_keywords: score.matchedKeywords,
+                matched_product_categories: score.matchedCategories,
+                source_trust_weight: Number(source.trust_weight ?? 0.5),
+              },
+            }]),
+          });
+          saved.push({ research_id: researchId, title, source_url: safeUrl, confidence: score.confidence, verification_status: "unverified" });
+        }
+      }
+    }
+
+    const output = {
+      provider: "brave_search",
+      processed_at: new Date().toISOString(),
+      result_count: saved.length,
+      source_count: eligibleSources.length,
+      query_count: queries.length,
+      research_ids: saved.map((item) => item.research_id),
+      review_required: true,
+      outbound_contact_allowed: false,
+      crm_auto_create: false,
+      results: saved,
+    };
+    await finish(serviceKey, taskId, runId, true, output);
+    return json({ ok: true, task_id: taskId, processed: saved.length, review_required: true });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "market_discovery_failed";
+    try { await finish(serviceKey, taskId, runId, false, { partial_results_retained: true }, code); } catch { /* preserve original failure */ }
+    const status = code === "market_source_registry_empty" ? 409 : 500;
+    return json({ ok: false, task_id: taskId, error: code }, status);
+  }
+});
