@@ -18,6 +18,7 @@ export default async function RootLayout({ children }) {
         {isSignedIn && (
           <div className="global-account-bar">
             <Link href="/dashboard" className="global-account-home">داشبورد من</Link>
+            <Link href="/support" className="global-account-home">پشتیبانی</Link>
             <form action="/auth/signout" method="post">
               <button type="submit" className="global-signout-button">خروج از حساب کاربری</button>
             </form>
