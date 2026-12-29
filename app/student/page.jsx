@@ -29,7 +29,8 @@ export default async function StudentPage() {
         <h1>کارتابل دانش‌آموز</h1>
         <p>کلاس‌های عضو، تمرین‌های منتشرشده، ارسال پاسخ و بازخورد مدرس.</p>
         <div className="finance-back-link"><Link href="/workspace">بازگشت به کارتابل نقش</Link></div>
-        <div className="finance-back-link"><Link href="/student/virtual-lab">ورود به آزمایشگاه مجازی</Link></div>
+        <div className="finance-back-link"><Link href="/laboratory">ورود به محیط سه‌بعدی و شروع گشت‌وگذار</Link></div>
+        <div className="finance-back-link"><Link href="/student/virtual-lab">مشاهده کاتالوگ آزمایش‌های آموزشی</Link></div>
       </header>
 
       <section className="finance-panel">
