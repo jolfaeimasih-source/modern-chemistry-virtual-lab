@@ -98,13 +98,17 @@ jobs:
       - name: Verify hosted market search worker returns real scoped results
         shell: bash
         run: |
-          response="$(curl --fail-with-body --silent --show-error --max-time 25 \
+          response="$(curl --silent --show-error --max-time 25 -w '\n%{http_code}' \
             -X POST "https://modern-chemistry-market-search.jolfaeimasih.workers.dev/" \
             -H "content-type: application/json" \
             -H "accept: application/json" \
             --data '{"host":"labsnet.ir","query":"آزمایشگاه","count":5}')"
-          printf '%s\n' "$response" | jq .
-          printf '%s\n' "$response" | jq -e '
+          status="${response##*$'\n'}"
+          body="${response%$'\n'*}"
+          printf 'HTTP status: %s\n' "$status"
+          printf '%s\n' "$body" | jq .
+          test "$status" = "200"
+          printf '%s\n' "$body" | jq -e '
             .ok == true and
             (.results | type == "array") and
             (.results | length > 0) and
