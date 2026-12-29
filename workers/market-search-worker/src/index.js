@@ -64,7 +64,6 @@ async function searchRor(countryCode, segment, count) {
   const url = new URL("https://api.ror.org/v2/organizations");
   url.searchParams.set("query", term);
   url.searchParams.set("filter", "country.country_code:" + countryCode);
-  url.searchParams.set("page_size", String(Math.min(50, Math.max(5, count))));
   const payload = await fetchJson(url, 10000);
   const items = Array.isArray(payload.items) ? payload.items : [];
   const allowedTypes = {
