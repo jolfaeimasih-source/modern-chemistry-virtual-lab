@@ -33,7 +33,7 @@ try {
   $version = Invoke-RestMethod 'http://127.0.0.1:11434/api/version' -TimeoutSec 2
 } catch { }
 
-if ($version -and -not (Test-OllamaBrowserOrigin 'https://modern-chemistry-virtual-lab.jolfaeimasih.workers.dev')) {
+if ($version -and ((-not (Test-OllamaBrowserOrigin 'https://modern-chemistry-virtual-lab.jolfaeimasih.workers.dev')) -or (-not (Test-OllamaBrowserOrigin 'https://modern-chemistry-virtual-lab.vercel.app')))) {
   $managedPid = 0
   if (Test-Path -LiteralPath $pidPath) {
     [void][int]::TryParse((Get-Content -LiteralPath $pidPath -Raw).Trim(), [ref]$managedPid)
@@ -78,7 +78,7 @@ if ($version) {
   Write-Host "Started local Ollama (version $($version.version)); model path: $models"
 }
 
-if (-not (Test-OllamaBrowserOrigin 'https://modern-chemistry-virtual-lab.jolfaeimasih.workers.dev')) {
+if ((-not (Test-OllamaBrowserOrigin 'https://modern-chemistry-virtual-lab.jolfaeimasih.workers.dev')) -or (-not (Test-OllamaBrowserOrigin 'https://modern-chemistry-virtual-lab.vercel.app'))) {
   Write-Warning 'Ollama is running, but the browser origin check failed. The sales report page will explain the connection issue; do not set OLLAMA_ORIGINS to a wildcard.'
 } else {
   Write-Host 'Secure browser connection for the Modern Chemistry site is enabled.'
