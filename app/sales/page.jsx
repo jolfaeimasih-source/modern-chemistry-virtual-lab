@@ -12,7 +12,7 @@ export default async function SalesWorkspacePage() {
   const role = claims.app_metadata?.role;
   const supabase = await createClient();
   const [contactsResult, opportunitiesResult, activitiesResult, marketLeadsResult] = await Promise.all([
-    supabase.from('crm_contacts').select('id,full_name,company_name,phone,email,contact_type,lifecycle_stage,created_at').order('updated_at', { ascending: false }).limit(50),
+    supabase.from('crm_contacts').select('id,full_name,company_name,account_id,phone,email,contact_type,lifecycle_stage,created_at').order('updated_at', { ascending: false }).limit(50),
     supabase.from('crm_opportunities').select('id,title,stage,estimated_value,currency,probability,expected_close_on,crm_contacts(full_name,company_name)').order('updated_at', { ascending: false }).limit(30),
     supabase.from('crm_activities').select('id,contact_id,subject,activity_type,status,due_at,interaction_at,details,outcome,offered_items,recurrence_interval_days,assigned_to_name,created_by_name,crm_contacts(full_name)').order('created_at', { ascending: false }).limit(100),
     supabase.from('ai_market_research').select('id,entity_name,source_name,source_url,findings,target_segment,region,confidence,demand_signals,product_categories,researched_at,crm_review_status').eq('crm_review_status', 'pending').eq('verification_status', 'unverified').not('task_id', 'is', null).order('researched_at', { ascending: false }).limit(25),
@@ -36,7 +36,7 @@ export default async function SalesWorkspacePage() {
         <span className="eyebrow">MODERN SHIMI · SALES CRM</span>
         <h1>کارتابل {roleName}</h1>
         <p>مخاطبان، سرنخ‌ها، فرصت‌های فروش، پیگیری‌ها و سوابق ارتباط با مشتری.</p>
-        <div className="finance-back-link"><Link href="/workspace">بازگشت به کارتابل نقش</Link> · <Link href="/sales/daily-reports">ثبت گزارش روزانه فروش</Link></div>
+        <div className="finance-back-link"><Link href="/workspace">بازگشت به کارتابل نقش</Link> · <Link href="/sales/accounts">دفتر شرکت‌ها</Link> · <Link href="/sales/daily-reports">ثبت گزارش روزانه فروش</Link></div>
       </header>
 
       <section className="finance-metrics" aria-label="شاخص‌های فروش">
@@ -110,7 +110,7 @@ export default async function SalesWorkspacePage() {
         {!contacts.length ? <p className="finance-empty">هنوز مخاطبی ثبت نشده است.</p> : (
           <div className="finance-partner-list">{contacts.map((contact) => (
             <article className="finance-partner-row" key={contact.id}>
-              <div><strong>{contact.full_name} {contact.company_name ? '· ' + contact.company_name : ''}</strong><small>{contact.phone || 'بدون تلفن'} · {contact.email || 'بدون ایمیل'} · {contact.contact_type}</small>
+              <div><strong>{contact.full_name} {contact.account_id ? <span>· <Link href={`/sales/accounts/${contact.account_id}`}>{contact.company_name || 'پرونده شرکت'}</Link></span> : contact.company_name ? '· ' + contact.company_name : ''}</strong><small>{contact.phone || 'بدون تلفن'} · {contact.email || 'بدون ایمیل'} · {contact.contact_type}</small>
                 <form action={updateCrmContactStage} className="order-ops-form"><input type="hidden" name="contactId" value={contact.id} /><select name="stage" defaultValue={contact.lifecycle_stage}>{Object.entries(stageLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select><button className="tab" type="submit">به‌روزرسانی مرحله</button></form>
               </div>
               <span className="finance-state">{stageLabels[contact.lifecycle_stage] || contact.lifecycle_stage}</span>
