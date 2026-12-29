@@ -141,7 +141,7 @@ export default {
       headers: { "cache-control": "max-age=60" },
     })));
 
-    const cacheKey = new Request("https://market-cache.internal/" + encodeURIComponent([host, countryCode, segment, query].join("|")));
+    const cacheKey = new Request("https://market-cache.internal/" + encodeURIComponent([host, countryCode, segment].join("|")));
     const cached = await caches.default.match(cacheKey);
     if (cached) {
       const payload = await cached.json();
