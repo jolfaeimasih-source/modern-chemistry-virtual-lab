@@ -78,3 +78,15 @@ jobs:
           if ($download -notmatch 'PullIfMissing') { throw 'Model download must require explicit opt-in when the model is missing.' }
           git check-ignore -q local-ai/models/ci-probe.gguf
           if ($LASTEXITCODE -ne 0) { throw 'Model weights are not ignored by Git.' }
+
+  edge-function-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check market discovery Edge Function
+        run: deno check supabase/functions/market-discovery-worker/index.ts
