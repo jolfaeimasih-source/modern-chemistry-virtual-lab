@@ -37,14 +37,12 @@ select ok(
   (select count(*) = 0 from public.ai_market_research where crm_review_status not in ('pending','approved','rejected')),
   'all review statuses are constrained to supported states'
 );
-select like(
-  pg_get_functiondef('private.review_market_research_lead(uuid,text,text)'::regprocedure),
-  '%actor_role is null%',
+select ok(
+  strpos(pg_get_functiondef('private.review_market_research_lead(uuid,text,text)'::regprocedure), 'actor_role is null') > 0,
   'missing role claims are explicitly rejected'
 );
-select like(
-  pg_get_functiondef('private.review_market_research_lead(uuid,text,text)'::regprocedure),
-  '%decision is null%',
+select ok(
+  strpos(pg_get_functiondef('private.review_market_research_lead(uuid,text,text)'::regprocedure), 'decision is null') > 0,
   'null review decisions are explicitly rejected'
 );
 select ok(
@@ -67,24 +65,20 @@ select ok(
   and has_table_privilege('authenticated','public.ai_market_sources','UPDATE'),
   'authenticated source writes remain subject to the admin-only RLS policies'
 );
-select like(
-  pg_get_functiondef('private.review_market_research_lead(uuid,text,text)'::regprocedure),
-  '%pg_advisory_xact_lock%',
+select ok(
+  strpos(pg_get_functiondef('private.review_market_research_lead(uuid,text,text)'::regprocedure), 'pg_advisory_xact_lock') > 0,
   'concurrent approvals for the same organization are serialized'
 );
-select like(
-  pg_get_functiondef('private.review_market_research_lead(uuid,text,text)'::regprocedure),
-  '%Multiple matching CRM contacts require manual duplicate resolution%',
+select ok(
+  strpos(pg_get_functiondef('private.review_market_research_lead(uuid,text,text)'::regprocedure), 'Multiple matching CRM contacts require manual duplicate resolution') > 0,
   'ambiguous existing CRM matches are not silently linked'
 );
-select like(
-  (select qual from pg_policies where schemaname='public' and tablename='ai_market_research' and policyname='Sales team reads market lead candidates'),
-  '%verification_status%',
+select ok(
+  strpos((select qual from pg_policies where schemaname='public' and tablename='ai_market_research' and policyname='Sales team reads market lead candidates'), 'verification_status') > 0,
   'sales users only see unverified market findings'
 );
-select like(
-  pg_get_functiondef('private.review_market_research_lead(uuid,text,text)'::regprocedure),
-  '%Only unverified task-backed market findings can be converted%',
+select ok(
+  strpos(pg_get_functiondef('private.review_market_research_lead(uuid,text,text)'::regprocedure), 'Only unverified task-backed market findings can be converted') > 0,
   'the CRM conversion RPC rejects findings without an originating task or unverified status'
 );
 select * from finish();
