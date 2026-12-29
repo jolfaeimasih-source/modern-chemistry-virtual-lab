@@ -200,7 +200,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const output = {
-      provider: "searxng",
+      provider: "cloudflare_duckduckgo",
       processed_at: new Date().toISOString(),
       result_count: saved.length,
       source_count: eligibleSources.length,
