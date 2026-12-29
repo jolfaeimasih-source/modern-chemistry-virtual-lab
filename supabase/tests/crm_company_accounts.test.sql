@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(19);
 
 select has_table('public','crm_accounts','independent CRM company records exist');
 select has_column('public','crm_accounts','normalized_name','company names have a normalized identity key');
@@ -12,6 +12,7 @@ select ok(exists(select 1 from pg_policies where schemaname='public' and tablena
 select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='crm_accounts' and policyname='Sales managers delete CRM accounts' and cmd='DELETE'),'only sales managers can delete company records');
 select ok(to_regclass('public.crm_accounts_normalized_name_uidx') is not null,'normalized company names are unique');
 select ok(to_regclass('public.crm_contacts_account_idx') is not null,'company-to-contact lookup is indexed');
+select ok(to_regclass('public.crm_accounts_created_by_idx') is not null,'company creator foreign key is indexed');
 select ok(not has_table_privilege('anon','public.crm_accounts','SELECT'),'anonymous users cannot read company accounts');
 select ok(exists(select 1 from pg_constraint where conrelid='public.crm_contacts'::regclass and conname='crm_contacts_account_id_fkey'),'contact-to-account relation is enforced');
 select ok(exists(select 1 from pg_constraint where conrelid='public.crm_accounts'::regclass and conname='crm_accounts_lifecycle_status_check'),'company lifecycle values are constrained');
