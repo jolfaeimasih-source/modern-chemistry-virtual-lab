@@ -15,11 +15,23 @@ create index ai_market_research_review_queue_idx
 
 create policy "Sales team reads market lead candidates"
   on public.ai_market_research for select to authenticated
-  using ((select auth.jwt()->'app_metadata'->>'role') in ('admin','sales_manager','sales'));
+  using (
+    (select auth.jwt()->'app_metadata'->>'role') in ('admin','sales_manager','sales')
+    and verification_status = 'unverified'
+    and task_id is not null
+  );
 
 create policy "Sales team reads market lead evidence"
   on public.ai_market_evidence for select to authenticated
-  using ((select auth.jwt()->'app_metadata'->>'role') in ('admin','sales_manager','sales'));
+  using (
+    (select auth.jwt()->'app_metadata'->>'role') in ('admin','sales_manager','sales')
+    and exists (
+      select 1 from public.ai_market_research r
+      where r.id = research_id
+        and r.verification_status = 'unverified'
+        and r.task_id is not null
+    )
+  );
 
 create or replace function private.review_market_research_lead(
   target_research_id uuid,
@@ -56,6 +68,9 @@ begin
   end if;
   if research_row.crm_review_status <> 'pending' then
     raise exception using errcode = '22023', message = 'Market lead has already been reviewed';
+  end if;
+  if research_row.verification_status <> 'unverified' or research_row.task_id is null then
+    raise exception using errcode = '42501', message = 'Only unverified task-backed market findings can be converted';
   end if;
 
   if decision = 'approved' then
