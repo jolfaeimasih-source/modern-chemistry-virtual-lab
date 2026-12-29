@@ -71,6 +71,6 @@ export function buildDiscoveryQueries({ keywords = [], productCategories = [], r
     medical_labs: "آزمایشگاه تشخیص طبی",
     all: "آزمایشگاه دانشگاه کارخانه",
   })[segment] ?? "آزمایشگاه";
-  const query = [segmentTerm, ...terms, region].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+  const query = [segmentTerm, ...terms, String(region).slice(0, 100)].filter(Boolean).join(" ").replace(/\s+/g, " ").trim().slice(0, 600);
   return query ? [query] : [];
 }
