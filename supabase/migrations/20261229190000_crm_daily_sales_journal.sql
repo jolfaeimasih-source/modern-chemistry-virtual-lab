@@ -347,7 +347,7 @@ begin
 
     if next_action is not null or follow_up_hint is not null then
       follow_up_at := null;
-      if follow_up_date ~ '^\\d{4}-\\d{2}-\\d{2}$' then
+      if follow_up_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then
         begin
           follow_up_at := follow_up_date::date::timestamp at time zone 'Asia/Tehran';
         exception when others then
