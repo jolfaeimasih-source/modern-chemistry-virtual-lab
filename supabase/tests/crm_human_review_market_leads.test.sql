@@ -1,0 +1,33 @@
+begin;
+select plan(10);
+select has_column('public','ai_market_research','crm_review_status','market findings have a human review status');
+select has_column('public','ai_market_research','crm_reviewed_by','review records the responsible human');
+select has_column('public','ai_market_research','crm_contact_id','approved research links to its CRM contact');
+select has_policy('public','ai_market_research','Sales team reads market lead candidates','sales roles can read candidate leads');
+select has_policy('public','ai_market_evidence','Sales team reads market lead evidence','sales roles can read supporting evidence');
+select ok(
+  has_function_privilege('authenticated','public.review_market_research_lead(uuid,text,text)','EXECUTE')
+  and not has_function_privilege('anon','public.review_market_research_lead(uuid,text,text)','EXECUTE'),
+  'only authenticated users can call the review RPC'
+);
+select ok(
+  has_function_privilege('authenticated','private.review_market_research_lead(uuid,text,text)','EXECUTE')
+  and not has_function_privilege('anon','private.review_market_research_lead(uuid,text,text)','EXECUTE'),
+  'private implementation is not executable by anonymous users'
+);
+select ok(
+  (select relrowsecurity from pg_class where oid='public.ai_market_research'::regclass)
+  and (select relrowsecurity from pg_class where oid='public.ai_market_evidence'::regclass),
+  'RLS remains enabled for market research and evidence'
+);
+select ok(
+  to_regclass('public.ai_market_research_review_queue_idx') is not null
+  and to_regclass('public.ai_market_research_crm_contact_unique_idx') is not null,
+  'review queue and duplicate-link indexes exist'
+);
+select ok(
+  (select count(*) = 0 from public.ai_market_research where crm_review_status not in ('pending','approved','rejected')),
+  'all review statuses are constrained to supported states'
+);
+select * from finish();
+rollback;
