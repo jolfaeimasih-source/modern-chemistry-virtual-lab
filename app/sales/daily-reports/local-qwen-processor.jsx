@@ -88,7 +88,7 @@ export default function LocalQwenReportProcessor({ reportId, preferredModel }) {
               },
               { role: 'user', content: buildPrompt(inputPayload) },
             ],
-            options: { temperature: 0.2, num_predict: 1200 },
+            options: { temperature: 0.2, num_predict: 1200, num_gpu: 0 },
             keep_alive: '5m',
           }),
         });
