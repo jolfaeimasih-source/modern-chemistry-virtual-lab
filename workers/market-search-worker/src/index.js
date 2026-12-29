@@ -145,6 +145,7 @@ export default {
     const cached = await caches.default.match(cacheKey);
     if (cached) {
       const payload = await cached.json();
+      payload.query = query;
       return json(payload, 200, { "x-market-search-cache": "hit" });
     }
 
