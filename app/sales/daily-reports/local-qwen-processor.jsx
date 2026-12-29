@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { claimCrmDailyReportLocalAi, completeCrmDailyReportLocalAi } from './actions';
 
 const OLLAMA_URL = 'http://127.0.0.1:11434';
-const LOOPBACK_FETCH_OPTIONS = { targetAddressSpace: 'loopback' };
 
 function chooseQwenModel(models, preferredModel) {
   const names = (models || []).map((item) => item?.name || item?.model).filter(Boolean);
@@ -51,7 +50,7 @@ export default function LocalQwenReportProcessor({ reportId, preferredModel }) {
         // Browsers that do not expose this permission name still prompt on the explicit fetch below.
       }
 
-      const versionResponse = await fetch(`${OLLAMA_URL}/api/version`, { ...LOOPBACK_FETCH_OPTIONS, cache: 'no-store' });
+      const versionResponse = await fetch(`${OLLAMA_URL}/api/version`, { cache: 'no-store' });
       if (!versionResponse.ok) throw Object.assign(new Error('Ollama پاسخ معتبر نداد.'), { code: 'ollama_unavailable' });
       const tagsResponse = await fetch(`${OLLAMA_URL}/api/tags`, { ...LOOPBACK_FETCH_OPTIONS, cache: 'no-store' });
       if (!tagsResponse.ok) throw Object.assign(new Error('فهرست مدل‌های محلی قابل دریافت نیست.'), { code: 'ollama_unavailable' });
@@ -73,7 +72,6 @@ export default function LocalQwenReportProcessor({ reportId, preferredModel }) {
       try {
         response = await fetch(`${OLLAMA_URL}/api/chat`, {
           method: 'POST',
-          ...LOOPBACK_FETCH_OPTIONS,
           headers: { 'Content-Type': 'application/json' },
           cache: 'no-store',
           signal: controller.signal,
