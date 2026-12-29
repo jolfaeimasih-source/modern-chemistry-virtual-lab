@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireRole } from '../../../lib/auth/guards';
 import { createClient } from '../../../lib/supabase/server';
-import { createCrmDailyReport } from './actions';
+import { createCrmDailyReport, approveCrmDailyReport } from './actions';
 
 const statusLabels = {
   captured: 'ثبت‌شده',
@@ -36,7 +36,9 @@ export default async function SalesDailyReportsPage({ searchParams }) {
       </header>
 
       {params?.submitted ? <p className="finance-notice">گزارش شما ثبت شد. متن اصلی در پرونده کاری محفوظ است و برای خلاصه‌سازی هوشمند در صف قرار گرفت.</p> : null}
+      {params?.approved ? <p className="finance-notice">گزارش تأیید شد و تعامل‌ها و پیگیری‌های استخراج‌شده به تاریخچه مشترک CRM منتقل شدند.</p> : null}
       {params?.error === 'submit' ? <p className="finance-empty">ثبت گزارش انجام نشد. دوباره تلاش کنید.</p> : null}
+      {params?.error === 'review' ? <p className="finance-empty">تأیید گزارش انجام نشد؛ وضعیت گزارش یا مجوز دسترسی را بررسی کنید.</p> : null}
 
       <section className="finance-panel">
         <div className="finance-panel-heading"><div><span className="eyebrow">NATURAL LANGUAGE ENTRY</span><h2>ثبت گزارش با زبان خودتان</h2></div></div>
@@ -81,6 +83,8 @@ export default async function SalesDailyReportsPage({ searchParams }) {
                       </div>
                     ) : null}
                     {missing.length ? <small>اطلاعات نیازمند تکمیل: {missing.join('، ')}</small> : null}
+                    {report.processing_status === 'review_required' && interactions.length ? <form action={approveCrmDailyReport}><input type="hidden" name="reportId" value={report.id} /><button className="submit" type="submit">تأیید و ثبت در تاریخچه مشتریان و پیگیری‌ها</button></form> : null}
+                    {report.processing_status === 'reviewed' ? <small>تعامل‌های تأییدشده در تاریخچه مشترک مشتریان ثبت شده‌اند.</small> : null}
                     <details className="workspace-dropdown">
                       <summary>مشاهده متن اصلی گزارش</summary>
                       <div className="workspace-dropdown-content"><p>{report.raw_report}</p></div>
