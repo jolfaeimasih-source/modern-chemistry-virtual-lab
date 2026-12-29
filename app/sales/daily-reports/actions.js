@@ -27,3 +27,25 @@ export async function createCrmDailyReport(formData) {
   revalidatePath('/sales/daily-reports');
   redirect('/sales/daily-reports?submitted=1');
 }
+
+
+export async function approveCrmDailyReport(formData) {
+  await requireRole(['admin', 'sales_manager', 'sales']);
+  const reportId = String(formData.get('reportId') || '').trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reportId)) {
+    redirect('/sales/daily-reports?error=review');
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('approve_crm_daily_report', {
+    target_report_id: reportId,
+  });
+  if (error) {
+    console.error('CRM daily report approval failed:', error.code || 'unknown');
+    redirect('/sales/daily-reports?error=review');
+  }
+
+  revalidatePath('/sales');
+  revalidatePath('/sales/daily-reports');
+  redirect('/sales/daily-reports?approved=1');
+}
