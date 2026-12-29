@@ -151,15 +151,3 @@ jobs:
             echo "Skipped $base (HTTP $status or JSON/results unavailable)"
           done
           test "$found" = true
-tinue
-            status="${response##*$'\n'}"
-            body="${response%$'\n'*}"
-            if [ "$status" = "200" ] && printf '%s' "$body" | jq -e '.results | type == "array" and length > 0' >/dev/null 2>&1; then
-              echo "JSON provider confirmed: $base"
-              printf '%s' "$body" | jq '{number_of_results, results: [.results[:3][] | {title, url}]}'
-              found=true
-              break
-            fi
-            echo "Skipped $base (HTTP $status or JSON/results unavailable)"
-          done
-          test "$found" = true
