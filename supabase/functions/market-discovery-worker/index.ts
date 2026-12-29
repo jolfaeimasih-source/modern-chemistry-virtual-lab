@@ -77,6 +77,10 @@ Deno.serve(async (req: Request) => {
 
   let task: any;
   try {
+    const activeSources = await database("ai_market_sources?select=source_key&enabled=eq.true", serviceKey);
+    if (!Array.isArray(activeSources) || activeSources.length === 0) {
+      return json({ ok: false, error: "market_source_registry_empty" }, 409);
+    }
     task = await database("rpc/claim_market_discovery_task", serviceKey, { method: "POST", body: "{}" });
   } catch {
     return json({ ok: false, error: "task_claim_failed" }, 500);
@@ -101,7 +105,7 @@ Deno.serve(async (req: Request) => {
       Array.isArray(source.target_segments) &&
       (source.target_segments.length === 0 || source.target_segments.includes("all") || source.target_segments.includes(segment)) &&
       sourceHost(source.base_url),
-    );
+    ).slice(0, 10);
     if (!eligibleSources.length) throw new Error("market_source_registry_empty");
 
     const keywords = Array.isArray(input.keywords) ? input.keywords.map((x: unknown) => String(x).trim()).filter(Boolean).slice(0, 20) : [];
