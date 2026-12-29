@@ -15,7 +15,7 @@ export default async function SalesWorkspacePage() {
     supabase.from('crm_contacts').select('id,full_name,company_name,phone,email,contact_type,lifecycle_stage,created_at').order('updated_at', { ascending: false }).limit(50),
     supabase.from('crm_opportunities').select('id,title,stage,estimated_value,currency,probability,expected_close_on,crm_contacts(full_name,company_name)').order('updated_at', { ascending: false }).limit(30),
     supabase.from('crm_activities').select('id,contact_id,subject,activity_type,status,due_at,interaction_at,details,outcome,offered_items,recurrence_interval_days,crm_contacts(full_name)').order('created_at', { ascending: false }).limit(100),
-    supabase.from('ai_market_research').select('id,entity_name,source_name,source_url,findings,target_segment,region,confidence,demand_signals,product_categories,researched_at,crm_review_status').eq('crm_review_status', 'pending').order('researched_at', { ascending: false }).limit(25),
+    supabase.from('ai_market_research').select('id,entity_name,source_name,source_url,findings,target_segment,region,confidence,demand_signals,product_categories,researched_at,crm_review_status').eq('crm_review_status', 'pending').eq('verification_status', 'unverified').not('task_id', 'is', null).order('researched_at', { ascending: false }).limit(25),
   ]);
   const contacts = contactsResult.data ?? [];
   const opportunities = opportunitiesResult.data ?? [];
