@@ -48,13 +48,13 @@ begin
       end if;
 
       if task_row.status = 'running' then
-        if task_row.started_at is null or task_row.started_at > now() - interval '10 minutes' then
+        if task_row.started_at is null or task_row.started_at > now() - interval '15 minutes' then
           raise exception using errcode = '55P03', message = 'This daily report is already being processed';
         end if;
         update public.ai_agent_runs
         set status = 'failed',
             error_code = 'local_worker_timeout',
-            error_message = 'Previous local browser processing did not finish within ten minutes.',
+            error_message = 'Previous local browser processing did not finish within fifteen minutes.',
             finished_at = now()
         where task_id = task_row.id and status = 'running';
         update public.ai_tasks
