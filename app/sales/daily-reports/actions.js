@@ -49,3 +49,25 @@ export async function approveCrmDailyReport(formData) {
   revalidatePath('/sales/daily-reports');
   redirect('/sales/daily-reports?approved=1');
 }
+
+
+export async function retryCrmDailyReportAi(formData) {
+  await requireRole(['admin', 'sales_manager', 'sales']);
+  const reportId = String(formData.get('reportId') || '').trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reportId)) {
+    redirect('/sales/daily-reports?error=retry');
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('retry_crm_daily_report_ai', {
+    target_report_id: reportId,
+  });
+  if (error) {
+    console.error('CRM daily report AI retry failed:', error.code || 'unknown');
+    redirect('/sales/daily-reports?error=retry');
+  }
+
+  revalidatePath('/admin/intelligence');
+  revalidatePath('/sales/daily-reports');
+  redirect('/sales/daily-reports?retried=1');
+}
