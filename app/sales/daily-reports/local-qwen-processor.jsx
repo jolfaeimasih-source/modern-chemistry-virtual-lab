@@ -135,7 +135,9 @@ export default function LocalQwenReportProcessor({ reportId, preferredModel }) {
     } catch (error) {
       const code = error?.code || (error?.name === 'AbortError' ? 'ollama_timeout' : 'ollama_unavailable');
       const serverMessage = String(error?.message || '');
-      const friendly = serverMessage.includes('already being processed')
+      const friendly = serverMessage.includes('دسترسی Loopback')
+        ? serverMessage
+        : serverMessage.includes('already being processed')
         ? 'این گزارش هم‌اکنون روی دستگاه دیگری در حال پردازش است. کمی بعد دوباره بررسی کنید.'
         : serverMessage.includes('Only the report author')
           ? 'فقط کارشناس ثبت‌کننده گزارش یا مدیر فروش می‌تواند آن را پردازش کند.'
