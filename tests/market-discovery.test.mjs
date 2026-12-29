@@ -63,7 +63,7 @@ test("SearXNG endpoint requires HTTPS and requests JSON without an API key", () 
   assert.equal(url.origin, "https://search.example.org");
   assert.equal(url.pathname, "/search");
   assert.equal(url.searchParams.get("format"), "json");
-  assert.equal(url.searchParams.get("language"), "fa-IR");
+  assert.equal(url.searchParams.get("language"), "fa");
   assert.equal(url.searchParams.get("safesearch"), "1");
   assert.match(url.searchParams.get("q"), /آزمایشگاه/);
   assert.throws(() => buildSearxngSearchUrl("http://search.example.org", "test", "IR"), /searxng_base_url_invalid/);
