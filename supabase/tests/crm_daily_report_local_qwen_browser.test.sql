@@ -1,11 +1,12 @@
 begin;
-select plan(16);
+select plan(17);
 
 select ok(to_regprocedure('public.claim_crm_daily_report_ai(uuid)') is not null,'local daily report claim RPC exists');
 select ok(to_regprocedure('public.complete_crm_daily_report_ai(uuid,uuid,uuid,boolean,jsonb,text,bigint,bigint,text,text)') is not null,'local daily report completion RPC exists');
 select ok(not has_function_privilege('anon','public.claim_crm_daily_report_ai(uuid)','EXECUTE'),'anonymous users cannot claim local report tasks');
 select ok(not has_function_privilege('anon','public.complete_crm_daily_report_ai(uuid,uuid,uuid,boolean,jsonb,text,bigint,bigint,text,text)','EXECUTE'),'anonymous users cannot complete local report tasks');
 select ok(has_function_privilege('authenticated','public.claim_crm_daily_report_ai(uuid)','EXECUTE'),'authenticated sales users can call the guarded claim RPC');
+select ok(has_function_privilege('authenticated','public.complete_crm_daily_report_ai(uuid,uuid,uuid,boolean,jsonb,text,bigint,bigint,text,text)','EXECUTE'),'authenticated sales users can complete their guarded local task');
 select ok(exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='private' and p.proname='claim_crm_daily_report_ai' and p.prosecdef),'claim logic runs as a guarded security definer');
 select ok(exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='private' and p.proname='complete_crm_daily_report_ai' and p.prosecdef),'completion logic runs as a guarded security definer');
 
