@@ -112,7 +112,7 @@ export function buildSearxngSearchUrl(baseUrl, query, countryCode = "IR") {
   const endpoint = new URL(`${prefix}/search`, base.origin);
   endpoint.searchParams.set("q", String(query).slice(0, 600));
   endpoint.searchParams.set("format", "json");
-  endpoint.searchParams.set("language", countryCode === "IR" ? "fa-IR" : "en-US");
+  endpoint.searchParams.set("language", countryCode === "IR" ? "fa" : "en");
   endpoint.searchParams.set("safesearch", "1");
   return endpoint;
 }
