@@ -17,9 +17,10 @@ if (-not (Get-Command ollama -ErrorAction SilentlyContinue)) {
 function Test-OllamaBrowserOrigin {
   param([string]$Origin)
   try {
-    $response = Invoke-WebRequest -Uri 'http://127.0.0.1:11434/api/version' -Method Options -Headers @{
+    $response = Invoke-WebRequest -Uri 'http://127.0.0.1:11434/api/chat' -Method Options -Headers @{
       Origin = $Origin
-      'Access-Control-Request-Method' = 'GET'
+      'Access-Control-Request-Method' = 'POST'
+      'Access-Control-Request-Headers' = 'content-type'
     } -TimeoutSec 5
     return ($response.Headers['Access-Control-Allow-Origin'] -eq $Origin)
   } catch {
