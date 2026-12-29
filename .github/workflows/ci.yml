@@ -115,3 +115,31 @@ jobs:
             all(.results[]; (.title | type == "string" and length > 0) and
               (.url | type == "string" and startswith("https://") and contains("labsnet.ir")))
           '
+
+
+  search-provider-probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe free SearXNG JSON instances
+        shell: bash
+        run: |
+          found=false
+          for base in "https://searxng.bassblitzed.net" "https://searxng.canine.tools"; do
+            echo "Testing $base"
+            response="$(curl --silent --show-error --max-time 10 -G -w '\n%{http_code}' \
+              "$base/search" \
+              --data-urlencode "q=chemical laboratory" \
+              --data-urlencode "format=json")" || continue
+            status="${response##*$'\n'}"
+            body="${response%$'\n'*}"
+            echo "HTTP $status"
+            if [ "$status" = "200" ] && printf '%s' "$body" | jq -e '.results | type == "array" and length > 0' >/dev/null; then
+              printf '%s' "$body" | jq '{number_of_results, results: [.results[:3][] | {title, url}]}'
+              found=true
+              break
+            else
+              printf '%s\n' "$body" | head -c 500
+              echo
+            fi
+          done
+          test "$found" = true
