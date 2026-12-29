@@ -402,7 +402,9 @@ export default function Lab3DScene({ onSelectStation, environment = null }) {
     const keys = new Set();
     const touchMove = touchMoveRef.current;
     const look = { id: null, x: 0, y: 0 };
-    setTouchDevice(('ontouchstart' in window) || navigator.maxTouchPoints > 0);
+    const coarsePointer = window.matchMedia?.('(pointer: coarse)')?.matches ?? false;
+    const mobileUserAgent = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+    setTouchDevice(coarsePointer || mobileUserAgent || ('ontouchstart' in window) || navigator.maxTouchPoints > 0);
     const heldItems = { current: null };
     const previousMaterials = new Map();
     const raycaster = new THREE.Raycaster();
@@ -879,8 +881,20 @@ export default function Lab3DScene({ onSelectStation, environment = null }) {
       setError('محیط سه‌بعدی هنوز آماده نشده است.');
       return;
     }
-    const pointerLock = canvas.requestPointerLock?.();
-    if (pointerLock?.catch) pointerLock.catch(() => setError('مرورگر اجازه کنترل موس را نداد. روی صفحه آزمایشگاه کلیک کنید.'));
+    if (touchDevice || typeof canvas.requestPointerLock !== 'function') {
+      startMobile();
+      return;
+    }
+    try {
+      const pointerLock = canvas.requestPointerLock();
+      if (pointerLock?.catch) pointerLock.catch(() => {
+        setError('کنترل موس در این مرورگر فعال نشد؛ کنترل لمسی جایگزین شد.');
+        startMobile();
+      });
+    } catch {
+      setError('کنترل موس در این مرورگر فعال نشد؛ کنترل لمسی جایگزین شد.');
+      startMobile();
+    }
   }
 
   return (
