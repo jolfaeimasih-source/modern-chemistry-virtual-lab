@@ -164,4 +164,4 @@ jobs:
                 (.content | type == "string" and length > 0))
             '
           }
-          verify_source "ror.org" '{"host":"ror.org","query":"university","country_code":"IR","segment":"universities","count":5}' "ror_api"
+          verify_source "ror.org" '{"host":"ror.org","query":"university","country_code":"IR","segment":"universities","count":20}' "ror_api"
