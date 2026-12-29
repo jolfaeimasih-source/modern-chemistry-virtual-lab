@@ -14,7 +14,7 @@
 
 ## پیش‌نیازهای فعال‌سازی
 
-این PR فقط کد و Migration را آماده می‌کند. تا پیش از اعمال Migration و ثبت Secretها، Worker در محیط عملیاتی فعال نیست.
+این PR فقط کد و Migration را آماده می‌کند. تا پیش از اعمال Migration و ثبت Secretها، Worker در محیط عملیاتی فعال نیست. بررسی تاریخچه زنده Supabase نشان می‌دهد Migration موجود در شاخه اصلی با نسخه `20261229130000_crm_interaction_history_and_recurring_reminders` هنوز در دیتابیس ثبت نشده است؛ بنابراین پیش از Migrationهای این PR باید تاریخچه با Migrationهای عقب‌مانده شاخه اصلی به‌ترتیب و با آزمون سازگار شود.
 
 1. Migrationهای این PR را پس از بررسی و تأیید در محیط Supabase اعمال کنید.
 2. در Supabase Edge Function Secrets این مقادیر را ثبت کنید:
