@@ -104,7 +104,7 @@ export default function LocalQwenReportProcessor({ reportId, preferredModel }) {
       try { parsed = JSON.parse(outputText.slice(first, last + 1)); } catch {
         throw Object.assign(new Error('پاسخ مدل JSON معتبر نیست.'), { code: 'ollama_invalid_json' });
       }
-      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.interactions) || typeof parsed.summary !== 'string') {
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.interactions) || typeof parsed.summary !== 'string' || !parsed.summary.trim()) {
         throw Object.assign(new Error('ساختار پاسخ مدل برای گزارش فروش معتبر نیست.'), { code: 'ollama_invalid_json' });
       }
 
