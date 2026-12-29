@@ -7,6 +7,56 @@ insert into public.ai_market_sources (
   trust_weight, enabled, source_notes
 ) values
 (
+  'labsnet',
+  'Labsnet',
+  'https://labsnet.ir',
+  'IR',
+  array['universities','laboratories','medical_labs','all'],
+  0.700,
+  false,
+  'Candidate source only. Disabled pending individual terms-of-use, robots.txt, access, and data-quality review.'
+),
+(
+  'iccima',
+  'Iran Chamber of Commerce, Industries, Mines and Agriculture',
+  'https://en.iccima.ir',
+  'IR',
+  array['industrial_qc','all'],
+  0.700,
+  false,
+  'Candidate source only. Disabled pending individual terms-of-use, robots.txt, access, and data-quality review.'
+),
+(
+  'tpo',
+  'Trade Promotion Organization of Iran',
+  'https://en.tpo.ir',
+  'IR',
+  array['industrial_qc','all'],
+  0.700,
+  false,
+  'Candidate source only. Disabled pending individual terms-of-use, robots.txt, access, and data-quality review.'
+),
+(
+  'isipo',
+  'Iran Small Industries and Industrial Parks Organization',
+  'https://en.isipo.ir',
+  'IR',
+  array['industrial_qc','all'],
+  0.700,
+  false,
+  'Candidate source only. Disabled pending individual terms-of-use, robots.txt, access, and data-quality review.'
+),
+(
+  'saorg',
+  'Student Affairs Organization',
+  'https://saorg.ir',
+  'IR',
+  array['universities','laboratories','all'],
+  0.700,
+  false,
+  'Candidate source only. Disabled pending individual terms-of-use, robots.txt, access, and data-quality review.'
+),
+(
   'ror_registry',
   'Research Organization Registry (ROR)',
   'https://ror.org',
@@ -32,7 +82,7 @@ set display_name = excluded.display_name,
     country_code = excluded.country_code,
     target_segments = excluded.target_segments,
     trust_weight = excluded.trust_weight,
-    enabled = case when excluded.source_key = 'openalex_institutions' then false else true end,
+    enabled = case when excluded.source_key = 'ror_registry' then true else false end,
     source_notes = excluded.source_notes,
     updated_at = now();
 
