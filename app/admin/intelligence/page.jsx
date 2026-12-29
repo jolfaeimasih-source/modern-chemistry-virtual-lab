@@ -40,7 +40,7 @@ export default async function IntelligencePage({ searchParams }) {
   const supabase = await createClient();
   const [agents, tasks, approvals, research, runs, taskRuns, sources] = await Promise.all([
     supabase.from('ai_agents').select('slug,display_name,category,description,enabled,autonomy_level').order('category'),
-    supabase.from('ai_tasks').select('id,status,title,priority,created_at,result_payload').order('created_at', { ascending: false }).limit(8),
+    supabase.from('ai_tasks').select('id,status,title,priority,created_at,result_payload,task_type').order('created_at', { ascending: false }).limit(8),
     supabase.from('ai_approvals').select('id,task_id,action_type,summary,details,status,created_at,expires_at,reviewed_at').order('created_at', { ascending: false }).limit(8),
     supabase.from('ai_market_research').select('id', { count: 'exact', head: true }),
     supabase.from('ai_agent_runs').select('id', { count: 'exact', head: true }),
@@ -205,7 +205,7 @@ export default async function IntelligencePage({ searchParams }) {
               <div>
                 <strong>{item.title}</strong>
                 <small>{new Date(item.created_at).toLocaleString('fa-IR')} · اولویت {item.priority}</small>
-                {item.status === 'succeeded' && item.result_payload?.text && <p className="intelligence-task-result">{item.result_payload.text}</p>}
+                {item.task_type === 'crm_sales_daily_report_parse' ? <small>گزارش روزانه فروش · خلاصه‌سازی و استخراج پیش‌نویس با نیاز به تأیید کارشناس</small> : null}\n                {item.status === 'succeeded' && item.result_payload?.text && <p className="intelligence-task-result">{item.result_payload.text}</p>}
                 {failure && <p className="intelligence-notice">خطا: {failure.error_message || failure.error_code}</p>}
                 {item.status === 'queued' && <form action={processLocalIntelligenceTask}><input type="hidden" name="task_id" value={item.id} /><button type="submit" className="button-primary">پردازش محلی با Qwen</button></form>}
               </div>
