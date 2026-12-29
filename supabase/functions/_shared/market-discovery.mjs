@@ -62,7 +62,7 @@ export function scoreSearchEvidence({ title, snippet, keywords = [], productCate
 }
 
 export function buildDiscoveryQueries({ keywords = [], productCategories = [], region = "", segment = "all" }) {
-  const terms = [...new Set([...keywords, ...productCategories].map((x) => String(x).trim()).filter(Boolean))].slice(0, 8);
+  const terms = [...new Set([...keywords, ...productCategories].map((x) => String(x).trim().slice(0, 100)).filter(Boolean))].slice(0, 8);
   const segmentTerm = ({
     laboratories: "آزمایشگاه",
     universities: "دانشگاه مرکز پژوهشی",
