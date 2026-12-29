@@ -3,8 +3,16 @@ select plan(20);
 select has_column('public','ai_market_research','crm_review_status','market findings have a human review status');
 select has_column('public','ai_market_research','crm_reviewed_by','review records the responsible human');
 select has_column('public','ai_market_research','crm_contact_id','approved research links to its CRM contact');
-select has_policy('public','ai_market_research','Sales team reads market lead candidates','sales roles can read candidate leads');
-select has_policy('public','ai_market_evidence','Sales team reads market lead evidence','sales roles can read supporting evidence');
+select ok(exists (
+  select 1 from pg_policies
+  where schemaname='public' and tablename='ai_market_research'
+    and policyname='Sales team reads market lead candidates'
+), 'sales roles can read candidate leads');
+select ok(exists (
+  select 1 from pg_policies
+  where schemaname='public' and tablename='ai_market_evidence'
+    and policyname='Sales team reads market lead evidence'
+), 'sales roles can read supporting evidence');
 select ok(
   has_function_privilege('authenticated','public.review_market_research_lead(uuid,text,text)','EXECUTE')
   and not has_function_privilege('anon','public.review_market_research_lead(uuid,text,text)','EXECUTE'),
