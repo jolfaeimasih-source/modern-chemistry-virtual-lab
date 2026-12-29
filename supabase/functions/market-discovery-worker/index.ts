@@ -31,7 +31,7 @@ async function database(path: string, serviceKey: string, init: RequestInit = {}
   return payload;
 }
 
-async function searchMarketWorker(query: string, host: string, endpoint: string, count: number) {
+async function searchMarketWorker(query: string, host: string, endpoint: string, count: number, countryCode: string, segment: string, region: string) {
   const url = new URL(endpoint);
   if (url.protocol !== "https:" || url.hostname !== "modern-chemistry-market-search.jolfaeimasih.workers.dev" || url.username || url.password || url.search || url.hash) {
     throw new Error("market_search_worker_url_invalid");
@@ -39,7 +39,7 @@ async function searchMarketWorker(query: string, host: string, endpoint: string,
   const response = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ host, query, count }),
+    body: JSON.stringify({ host, query, count, country_code: countryCode, segment, region }),
     signal: AbortSignal.timeout(20000),
   });
   if (!response.ok) throw new Error(`search_provider_http_${response.status}`);
@@ -130,7 +130,7 @@ Deno.serve(async (req: Request) => {
       if (!host) continue;
       for (const query of queries) {
         if (saved.length >= maxResults) break;
-        const results = await searchMarketWorker(query, host, marketSearchWorkerUrl, Math.min(20, maxResults - saved.length));
+        const results = await searchMarketWorker(query, host, marketSearchWorkerUrl, Math.min(20, maxResults - saved.length), countryCode, segment, region);
         for (const result of results) {
           if (saved.length >= maxResults) break;
           const safeUrl = allowedHttpsUrl(result?.url, [host]);
@@ -187,7 +187,7 @@ Deno.serve(async (req: Request) => {
               snippet,
               relevance_score: score.confidence,
               evidence_metadata: {
-                search_provider: "cloudflare_duckduckgo",
+                search_provider: "cloudflare_open_data",
                 matched_keywords: score.matchedKeywords,
                 matched_product_categories: score.matchedCategories,
                 source_trust_weight: Number(source.trust_weight ?? 0.5),
@@ -200,7 +200,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const output = {
-      provider: "cloudflare_duckduckgo",
+      provider: "cloudflare_open_data",
       processed_at: new Date().toISOString(),
       result_count: saved.length,
       source_count: eligibleSources.length,
