@@ -51,8 +51,23 @@ export function scoreSearchEvidence({ title, snippet, keywords = [], productCate
   if (matchedCategories.length) reasons.push("دسته محصول در شواهد منبع تطبیق دارد.");
   if (matchedSegmentTerms.length) reasons.push("نشانه‌ای مرتبط با بخش هدف بازار پیدا شده است.");
   reasons.push("وزن اعتماد منبع در امتیاز لحاظ شده؛ این امتیاز تأیید هویت یا نیاز خرید نیست.");
+
+  const fitLevel = confidence >= 0.75 ? "high" : confidence >= 0.55 ? "medium" : "low";
+  const potentialNeeds = productCategories.filter((term) => {
+    const normalized = normalizedText(term);
+    return normalized.length > 1 && haystack.includes(normalized);
+  });
+  const recommendedNextStep = fitLevel === "high"
+    ? "هویت و اطلاعات سازمان را با یک منبع مستقل دیگر تطبیق دهید؛ سپس نیاز فنی و گروه محصول مرتبط را بررسی و پیش‌نویس پیشنهاد فروش تهیه کنید."
+    : fitLevel === "medium"
+      ? "نام مجموعه، حوزه فعالیت و منطقه را با یک منبع معتبر دیگر راستی‌آزمایی کنید و شواهد بیشتری درباره نیاز احتمالی جمع‌آوری کنید."
+      : "فعلاً سرنخ را وارد CRM نکنید؛ ابتدا جست‌وجوی تکمیلی و شواهد مستقل برای تناسب مجموعه با محصولات انجام دهید.";
+
   return {
     confidence,
+    fitLevel,
+    potentialNeeds,
+    recommendedNextStep,
     matchedKeywords,
     matchedCategories,
     matchedSegmentTerms,
@@ -73,4 +88,44 @@ export function buildDiscoveryQueries({ keywords = [], productCategories = [], r
   })[segment] ?? "آزمایشگاه";
   const query = [segmentTerm, ...terms, String(region).slice(0, 100)].filter(Boolean).join(" ").replace(/\s+/g, " ").trim().slice(0, 600);
   return query ? [query] : [];
+}
+
+
+export function buildSearxngSearchUrl(baseUrl, query, countryCode = "IR") {
+  let base;
+  try {
+    base = new URL(baseUrl);
+  } catch {
+    throw new Error("searxng_base_url_invalid");
+  }
+  if (
+    base.protocol !== "https:" ||
+    !base.hostname ||
+    base.username ||
+    base.password ||
+    base.search ||
+    base.hash
+  ) {
+    throw new Error("searxng_base_url_invalid");
+  }
+  const prefix = base.pathname.replace(/\/+$/g, "");
+  const endpoint = new URL(prefix + "/search", base.origin);
+  endpoint.searchParams.set("q", String(query).slice(0, 600));
+  endpoint.searchParams.set("format", "json");
+  endpoint.searchParams.set("language", countryCode === "IR" ? "fa" : "en");
+  endpoint.searchParams.set("safesearch", "1");
+  return endpoint;
+}
+
+export function normalizeSearxngResults(payload) {
+  if (!Array.isArray(payload?.results)) return [];
+  return payload.results.map((item) => ({
+    url: typeof item?.url === "string" ? item.url : "",
+    title: typeof item?.title === "string" ? item.title : "",
+    description: typeof item?.content === "string"
+      ? item.content
+      : typeof item?.description === "string"
+        ? item.description
+        : "",
+  }));
 }

@@ -119,3 +119,23 @@ export async function completeCrmActivity(formData) {
   if (error) throw new Error(error.message);
   revalidatePath('/sales');
 }
+
+
+export async function reviewMarketLead(formData) {
+  await requireRole(['admin', 'sales_manager', 'sales']);
+  const researchId = value(formData, 'researchId', 50);
+  const decision = value(formData, 'decision', 20);
+  const reviewNote = value(formData, 'reviewNote', 2000);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(researchId)
+      || !['approved', 'rejected'].includes(decision)) {
+    throw new Error('اطلاعات بررسی سرنخ معتبر نیست.');
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('review_market_research_lead', {
+    target_research_id: researchId,
+    decision,
+    review_note: reviewNote || null,
+  });
+  if (error) throw new Error(error.message);
+  revalidatePath('/sales');
+}

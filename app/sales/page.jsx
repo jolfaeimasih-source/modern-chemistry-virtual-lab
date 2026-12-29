@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireRole } from '../../lib/auth/guards';
 import { createClient } from '../../lib/supabase/server';
-import { createCrmActivity, createCrmContact, createCrmOpportunity, updateCrmContactStage, completeCrmActivity } from './actions';
+import { createCrmActivity, createCrmContact, createCrmOpportunity, updateCrmContactStage, completeCrmActivity, reviewMarketLead } from './actions';
 
 const number = (value) => new Intl.NumberFormat('fa-IR').format(value ?? 0);
 const date = (value) => value ? new Date(value).toLocaleString('fa-IR') : 'بدون موعد';
@@ -11,14 +11,21 @@ export default async function SalesWorkspacePage() {
   const claims = await requireRole(['admin', 'sales_manager', 'sales']);
   const role = claims.app_metadata?.role;
   const supabase = await createClient();
-  const [contactsResult, opportunitiesResult, activitiesResult] = await Promise.all([
+  const [contactsResult, opportunitiesResult, activitiesResult, marketLeadsResult] = await Promise.all([
     supabase.from('crm_contacts').select('id,full_name,company_name,phone,email,contact_type,lifecycle_stage,created_at').order('updated_at', { ascending: false }).limit(50),
     supabase.from('crm_opportunities').select('id,title,stage,estimated_value,currency,probability,expected_close_on,crm_contacts(full_name,company_name)').order('updated_at', { ascending: false }).limit(30),
     supabase.from('crm_activities').select('id,contact_id,subject,activity_type,status,due_at,interaction_at,details,outcome,offered_items,recurrence_interval_days,crm_contacts(full_name)').order('created_at', { ascending: false }).limit(100),
+    supabase.from('ai_market_research').select('id,entity_name,source_name,source_url,findings,target_segment,region,confidence,demand_signals,product_categories,researched_at,crm_review_status').eq('crm_review_status', 'pending').eq('verification_status', 'unverified').not('task_id', 'is', null).order('researched_at', { ascending: false }).limit(25),
   ]);
   const contacts = contactsResult.data ?? [];
   const opportunities = opportunitiesResult.data ?? [];
   const activities = activitiesResult.data ?? [];
+  const marketLeads = marketLeadsResult.data ?? [];
+  const marketLeadIds = marketLeads.map((item) => item.id);
+  const marketEvidenceResult = marketLeadIds.length
+    ? await supabase.from('ai_market_evidence').select('id,research_id,title,source_url,snippet,relevance_score').in('research_id', marketLeadIds).order('captured_at', { ascending: false })
+    : { data: [], error: null };
+  const marketEvidence = marketEvidenceResult.data ?? [];
   const pendingActivities = activities.filter((item) => item.status === 'pending');
   const overdueActivities = pendingActivities.filter((item) => item.due_at && new Date(item.due_at) < new Date());
   const roleName = role === 'admin' ? 'مدیر کل' : role === 'sales_manager' ? 'مدیر فروش' : 'کارشناس فروش';
@@ -38,6 +45,49 @@ export default async function SalesWorkspacePage() {
         <article className="finance-metric"><span>پیگیری‌های باز</span><strong>{number(pendingActivities.length)}</strong><small>تماس، جلسه، ایمیل و اقدام بعدی</small></article>
         <article className="finance-metric"><span>یادآورهای سررسیدگذشته</span><strong>{number(overdueActivities.length)}</strong><small>نیازمند اقدام فوری</small></article>
         <article className="finance-metric"><span>فرصت‌های موفق</span><strong>{number(opportunities.filter((item) => item.stage === 'won').length)}</strong><small>فروش‌های برنده‌شده</small></article>
+      </section>
+
+      <section className="finance-panel">
+        <div className="finance-panel-heading"><div><span className="eyebrow">AI MARKET LEADS · HUMAN REVIEW</span><h2>سرنخ‌های پیشنهادی هوش مرکزی</h2></div></div>
+        <p>این یافته‌ها از منابع عمومی مجاز گردآوری شده‌اند و هنوز تأییدنشده‌اند. امتیاز، فقط تناسب اولیه با کلیدواژه‌ها و گروه محصولات را نشان می‌دهد؛ تأیید انسانی برای ورود به دفتر CRM الزامی است. هیچ تماس یا پیام بیرونی انجام نمی‌شود.</p>
+        {!marketLeads.length ? <p className="finance-empty">در حال حاضر سرنخ تأییدنشده‌ای برای بررسی وجود ندارد.</p> : (
+          <div className="finance-partner-list">{marketLeads.map((lead) => {
+            const signals = lead.demand_signals ?? {};
+            const evidence = marketEvidence.filter((item) => item.research_id === lead.id).slice(0, 3);
+            return (
+              <article className="finance-partner-row" key={lead.id}>
+                <div>
+                  <strong>{lead.entity_name || 'مجموعه شناسایی‌شده'}</strong>
+                  <small>{lead.source_name || 'منبع عمومی'} · {lead.target_segment} · {lead.region || 'منطقه نامشخص'} · تناسب اولیه: {number(Math.round(Number(lead.confidence || 0) * 100))}٪</small>
+                  <p>{lead.findings}</p>
+                  {lead.product_categories?.length ? <small>گروه‌های بررسی‌شده: {lead.product_categories.join('، ')}</small> : null}
+                  {signals.potential_needs?.length ? <small>نیازهای احتمالی بر پایه تطبیق متن: {signals.potential_needs.join('، ')}</small> : null}
+                  {signals.fit_level ? <small>سطح تناسب اولیه: {signals.fit_level === 'high' ? 'بالا' : signals.fit_level === 'medium' ? 'متوسط' : 'پایین'}</small> : null}
+                  {signals.scoring_reasons?.length ? <small>دلایل امتیاز: {signals.scoring_reasons.join('؛ ')}</small> : null}
+                  {signals.recommended_next_step ? <small>اقدام پیشنهادی: {signals.recommended_next_step}</small> : null}
+                  {lead.source_url ? <small><a href={lead.source_url} target="_blank" rel="noopener noreferrer">مشاهده منبع اصلی</a></small> : null}
+                  {evidence.map((item) => <div className="workspace-tool-row" key={item.id}><strong>{item.title}</strong><small>{item.snippet}</small><small><a href={item.source_url} target="_blank" rel="noopener noreferrer">مشاهده شاهد</a> · امتیاز شاهد {number(Math.round(Number(item.relevance_score || 0) * 100))}٪</small></div>)}
+                  <div className="admin-actions">
+                    <form action={reviewMarketLead}>
+                      <input type="hidden" name="researchId" value={lead.id} />
+                      <input type="hidden" name="decision" value="approved" />
+                      <input name="reviewNote" maxLength="2000" placeholder="یادداشت بررسی / دلیل تأیید (اختیاری)" />
+                      <button className="submit" type="submit">تأیید و افزودن به CRM</button>
+                    </form>
+                    <form action={reviewMarketLead}>
+                      <input type="hidden" name="researchId" value={lead.id} />
+                      <input type="hidden" name="decision" value="rejected" />
+                      <input name="reviewNote" maxLength="2000" placeholder="دلیل رد (اختیاری)" />
+                      <button className="tab" type="submit">رد سرنخ</button>
+                    </form>
+                  </div>
+                </div>
+                <span className="finance-state">در انتظار بررسی</span>
+              </article>
+            );
+          })}</div>
+        )}
+        {marketLeadsResult.error || marketEvidenceResult.error ? <p className="finance-empty">بخشی از شواهد سرنخ‌ها قابل بارگذاری نیست؛ دسترسی نقش و RLS را بررسی کنید.</p> : null}
       </section>
 
       <section className="finance-panel">

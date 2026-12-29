@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { allowedHttpsUrl, buildDiscoveryQueries, scoreSearchEvidence, sourceHost } from "../_shared/market-discovery.mjs";
+import { allowedHttpsUrl, buildDiscoveryQueries, buildSearxngSearchUrl, normalizeSearxngResults, scoreSearchEvidence, sourceHost } from "../_shared/market-discovery.mjs";
 
 const json = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
@@ -31,19 +31,15 @@ async function database(path: string, serviceKey: string, init: RequestInit = {}
   return payload;
 }
 
-async function searchBrave(query: string, countryCode: string, apiKey: string, count: number) {
-  const url = new URL("https://api.search.brave.com/res/v1/web/search");
-  url.searchParams.set("q", query);
-  url.searchParams.set("count", String(count));
-  url.searchParams.set("country", countryCode.toLowerCase());
-  url.searchParams.set("search_lang", countryCode === "IR" ? "fa" : "en");
+async function searchSearxng(query: string, countryCode: string, baseUrl: string, count: number) {
+  const url = buildSearxngSearchUrl(baseUrl, query, countryCode);
   const response = await fetch(url, {
-    headers: { "X-Subscription-Token": apiKey, Accept: "application/json" },
+    headers: { Accept: "application/json" },
     signal: AbortSignal.timeout(20000),
   });
   if (!response.ok) throw new Error(`search_provider_http_${response.status}`);
   const payload = await response.json();
-  return Array.isArray(payload?.web?.results) ? payload.web.results : [];
+  return normalizeSearxngResults(payload).slice(0, count);
 }
 
 async function finish(serviceKey: string, taskId: string, runId: string, succeeded: boolean, output: Record<string, unknown>, failureCode: string | null = null) {
@@ -70,9 +66,14 @@ Deno.serve(async (req: Request) => {
   }
 
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SECRET_KEY") ?? "";
-  const braveKey = Deno.env.get("BRAVE_SEARCH_API_KEY") ?? "";
-  if (!Deno.env.get("SUPABASE_URL") || !serviceKey || !braveKey) {
-    return json({ ok: false, error: "worker_secrets_not_configured", required: ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "BRAVE_SEARCH_API_KEY", "MARKET_DISCOVERY_WORKER_SECRET"] }, 503);
+  const searxngBaseUrl = Deno.env.get("SEARXNG_BASE_URL") ?? "";
+  if (!Deno.env.get("SUPABASE_URL") || !serviceKey || !searxngBaseUrl) {
+    return json({ ok: false, error: "worker_configuration_incomplete", required: ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "SEARXNG_BASE_URL", "MARKET_DISCOVERY_WORKER_SECRET"] }, 503);
+  }
+  try {
+    buildSearxngSearchUrl(searxngBaseUrl, "configuration-check", "IR");
+  } catch {
+    return json({ ok: false, error: "searxng_base_url_invalid" }, 503);
   }
 
   let task: any;
@@ -122,7 +123,7 @@ Deno.serve(async (req: Request) => {
       if (!host) continue;
       for (const query of queries) {
         if (saved.length >= maxResults) break;
-        const results = await searchBrave(`site:${host} ${query}`, countryCode, braveKey, Math.min(20, maxResults - saved.length));
+        const results = await searchSearxng(`site:${host} ${query}`, countryCode, searxngBaseUrl, Math.min(20, maxResults - saved.length));
         for (const result of results) {
           if (saved.length >= maxResults) break;
           const safeUrl = allowedHttpsUrl(result?.url, [host]);
@@ -152,7 +153,9 @@ Deno.serve(async (req: Request) => {
                 matched_product_categories: score.matchedCategories,
                 matched_segment_terms: score.matchedSegmentTerms,
                 scoring_reasons: score.reasons,
-                recommended_next_step: "بررسی دستی هویت مجموعه، اطلاعات تماس و نیاز واقعی پیش از ایجاد سرنخ CRM",
+                fit_level: score.fitLevel,
+                potential_needs: score.potentialNeeds,
+                recommended_next_step: score.recommendedNextStep,
                 outbound_contact_allowed: false,
                 crm_auto_create: false,
               },
@@ -177,7 +180,7 @@ Deno.serve(async (req: Request) => {
               snippet,
               relevance_score: score.confidence,
               evidence_metadata: {
-                search_provider: "brave",
+                search_provider: "searxng",
                 matched_keywords: score.matchedKeywords,
                 matched_product_categories: score.matchedCategories,
                 source_trust_weight: Number(source.trust_weight ?? 0.5),
@@ -190,7 +193,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const output = {
-      provider: "brave_search",
+      provider: "searxng",
       processed_at: new Date().toISOString(),
       result_count: saved.length,
       source_count: eligibleSources.length,
