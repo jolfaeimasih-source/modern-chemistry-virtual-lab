@@ -87,7 +87,7 @@ export default async function SalesDailyReportsPage({ searchParams }) {
                       </div>
                     ) : null}
                     {missing.length ? <small>اطلاعات نیازمند تکمیل: {missing.join('، ')}</small> : null}
-                    {report.processing_status === 'review_required' && interactions.length ? <form action={approveCrmDailyReport}><input type="hidden" name="reportId" value={report.id} /><button className="submit" type="submit">تأیید و ثبت در تاریخچه مشتریان و پیگیری‌ها</button></form> : null}
+                    {report.processing_status === 'review_required' ? <form action={approveCrmDailyReport}><input type="hidden" name="reportId" value={report.id} /><button className="submit" type="submit">تأیید گزارش و ثبت تعامل‌های استخراج‌شده</button></form> : null}
                     {['captured','queued','awaiting_ai','failed'].includes(report.processing_status) ? <LocalQwenReportProcessor reportId={report.id} preferredModel={process.env.LOCAL_AI_MODEL || 'qwen3.5-4b-local:latest'} /> : null}
                     {report.processing_status === 'reviewed' ? <small>تعامل‌های تأییدشده در تاریخچه مشترک مشتریان ثبت شده‌اند.</small> : null}
                     {['failed','awaiting_ai'].includes(report.processing_status) ? <form action={retryCrmDailyReportAi}><input type="hidden" name="reportId" value={report.id} /><button className="tab" type="submit">تلاش مجدد برای خلاصه‌سازی هوشمند</button></form> : null}
