@@ -25,6 +25,9 @@ create table public.crm_accounts (
   check (char_length(trim(name)) between 2 and 200)
 );
 
+
+alter table public.crm_contacts
+  add column account_id uuid references public.crm_accounts(id) on delete set null;
 create unique index crm_accounts_normalized_name_uidx
   on public.crm_accounts(normalized_name);
 create index crm_accounts_owner_status_idx
@@ -84,8 +87,7 @@ create policy "Sales managers delete CRM accounts"
 on public.crm_accounts for delete to authenticated
 using (((select auth.jwt())->'app_metadata'->>'role') in ('admin','sales_manager'));
 
-alter table public.crm_contacts
-  add column account_id uuid references public.crm_accounts(id) on delete set null;
+
 
 create or replace function private.attach_crm_contact_to_company_account()
 returns trigger
