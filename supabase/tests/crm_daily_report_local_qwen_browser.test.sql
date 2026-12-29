@@ -26,7 +26,7 @@ create temporary table local_claim_a(payload jsonb);
 insert into local_report_a select public.submit_crm_daily_report(current_date,'امروز با آقای جلالی از شرکت زرنوش درباره دستگاه کروماتوگرافی تماس گرفتم و اطلاعات فنی را ارسال کردم.');
 insert into local_claim_a select public.claim_crm_daily_report_ai((select id from local_report_a));
 
-select is((select payload->>'task_type' from local_claim_a),'crm_sales_daily_report_parse','salesperson can claim their own report task even when AI agent is disabled');
+select is((select payload->>'task_type' from local_claim_a),'crm_sales_daily_report_parse','salesperson can claim their own daily report task');
 
 select public.complete_crm_daily_report_ai(
  (select id from local_report_a),
