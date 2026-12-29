@@ -28,8 +28,8 @@ jobs:
         run: npm install
       - name: Run chemistry unit tests
         run: npm run test:chemistry
-      - name: Build application
-        run: npm run build
+      - name: Build application for Vercel and Cloudflare Workers
+        run: npm run cf:build
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_build_placeholder
