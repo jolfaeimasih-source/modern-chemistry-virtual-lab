@@ -63,17 +63,30 @@ async function searchRor(countryCode, segment, count) {
   const term = SEGMENT_TERMS[segment]?.ror ?? SEGMENT_TERMS.all.ror;
   const url = new URL("https://api.ror.org/v2/organizations");
   url.searchParams.set("query", term);
-  url.searchParams.set("filter", "country.country_code:" + countryCode);
+  url.searchParams.set("filter", "locations.geonames_details.country_code:" + countryCode);
   const payload = await fetchJson(url, 10000);
   const items = Array.isArray(payload.items) ? payload.items : [];
-  return items
-    .map((item) => ({
-      title: rorName(item),
-      url: typeof item.id === "string" ? item.id : "",
-      content: rorSnippet(item),
-    }))
-    .filter((item) => item.title && item.url && item.content)
-    .slice(0, count);
+  const mapped = items.map((item) => ({
+    title: rorName(item),
+    url: typeof item.id === "string" ? item.id : "",
+    content: rorSnippet(item),
+  }));
+  const results = mapped.filter((item) => item.title && item.url && item.content).slice(0, count);
+  return {
+    results,
+    diagnostics: {
+      upstream_count: items.length,
+      valid_count: results.length,
+      first_record_fields: items[0] ? {
+        has_id: typeof items[0].id === "string",
+        names_count: Array.isArray(items[0].names) ? items[0].names.length : null,
+        types_count: Array.isArray(items[0].types) ? items[0].types.length : null,
+        locations_count: Array.isArray(items[0].locations) ? items[0].locations.length : null,
+        links_count: Array.isArray(items[0].links) ? items[0].links.length : null,
+        domains_count: Array.isArray(items[0].domains) ? items[0].domains.length : null,
+      } : null,
+    },
+  };
 }
 
 async function searchOpenAlex(countryCode, segment, count) {
@@ -139,9 +152,15 @@ export default {
     }
 
     try {
-      const results = host === "ror.org"
-        ? await searchRor(countryCode, segment, count)
-        : await searchOpenAlex(countryCode, segment, count);
+      let results;
+      let diagnostics;
+      if (host === "ror.org") {
+        const ror = await searchRor(countryCode, segment, count);
+        results = ror.results;
+        diagnostics = ror.diagnostics;
+      } else {
+        results = await searchOpenAlex(countryCode, segment, count);
+      }
       const payload = {
         ok: true,
         provider: host === "ror.org" ? "ror_api" : "openalex_api",
@@ -149,6 +168,7 @@ export default {
         country_code: countryCode,
         segment,
         results,
+        ...(diagnostics ? { diagnostics } : {}),
       };
       const cacheSeconds = 86400;
       ctx.waitUntil(caches.default.put(cacheKey, new Response(JSON.stringify(payload), {
