@@ -36,7 +36,7 @@ export default async function SalesWorkspacePage() {
         <span className="eyebrow">MODERN SHIMI · SALES CRM</span>
         <h1>کارتابل {roleName}</h1>
         <p>مخاطبان، سرنخ‌ها، فرصت‌های فروش، پیگیری‌ها و سوابق ارتباط با مشتری.</p>
-        <div className="finance-back-link"><Link href="/workspace">بازگشت به کارتابل نقش</Link></div>
+        <div className="finance-back-link"><Link href="/workspace">بازگشت به کارتابل نقش</Link> · <Link href="/sales/daily-reports">ثبت گزارش روزانه فروش</Link></div>
       </header>
 
       <section className="finance-metrics" aria-label="شاخص‌های فروش">
