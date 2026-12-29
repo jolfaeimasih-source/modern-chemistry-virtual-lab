@@ -60,7 +60,9 @@ export default async function SalesWorkspacePage() {
                   <strong>{lead.entity_name || 'مجموعه شناسایی‌شده'}</strong>
                   <small>{lead.source_name || 'منبع عمومی'} · {lead.target_segment} · {lead.region || 'منطقه نامشخص'} · تناسب اولیه: {number(Math.round(Number(lead.confidence || 0) * 100))}٪</small>
                   <p>{lead.findings}</p>
-                  {lead.product_categories?.length ? <small>گروه نیاز/محصول: {lead.product_categories.join('، ')}</small> : null}
+                  {lead.product_categories?.length ? <small>گروه‌های بررسی‌شده: {lead.product_categories.join('، ')}</small> : null}
+                  {signals.potential_needs?.length ? <small>نیازهای احتمالی بر پایه تطبیق متن: {signals.potential_needs.join('، ')}</small> : null}
+                  {signals.fit_level ? <small>سطح تناسب اولیه: {signals.fit_level === 'high' ? 'بالا' : signals.fit_level === 'medium' ? 'متوسط' : 'پایین'}</small> : null}
                   {signals.scoring_reasons?.length ? <small>دلایل امتیاز: {signals.scoring_reasons.join('؛ ')}</small> : null}
                   {signals.recommended_next_step ? <small>اقدام پیشنهادی: {signals.recommended_next_step}</small> : null}
                   {lead.source_url ? <small><a href={lead.source_url} target="_blank" rel="noopener noreferrer">مشاهده منبع اصلی</a></small> : null}
