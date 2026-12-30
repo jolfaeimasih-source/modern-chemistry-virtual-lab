@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireRole } from '../../../../lib/auth/guards';
 import { createClient } from '../../../../lib/supabase/server';
-import { createKnowledgeMemory, reviewKnowledgeMemory, attachKnowledgeSource, recordKnowledgeConflict } from './actions';
+import { createKnowledgeMemory, reviewKnowledgeMemory, attachKnowledgeSource, recordKnowledgeConflict, resolveKnowledgeConflict } from './actions';
 
 const statusLabels = {
   received: 'دریافت‌شده',
@@ -16,17 +16,19 @@ export default async function CentralKnowledgePage({ searchParams }) {
   await requireRole(['admin']);
   const params = await searchParams;
   const supabase = await createClient();
-  const [{ data: memories, error }, { data: organizations }] = await Promise.all([
+  const [{ data: memories, error }, { data: organizations }, { data: conflicts, error: conflictError }] = await Promise.all([
     supabase.from('ai_memory')
       .select('id,memory_scope,organization_id,user_id,memory_type,title,content,language_code,tags,source_type,source_reference,confidence,knowledge_status,review_note,created_at,updated_at,ai_memory_sources(id,source_type,source_reference,source_title,reliability,created_at),ai_memory_versions(version_number,change_kind,created_at)')
       .order('updated_at', { ascending: false }).limit(50),
     supabase.from('organizations').select('id,display_name').order('display_name').limit(100),
+    supabase.from('ai_memory_conflicts').select('id,memory_id,conflicting_memory_id,status,reason,resolution_note,created_at').order('created_at', { ascending: false }).limit(50),
   ]);
 
   const notice = params?.created === '1' ? 'دانش جدید با وضعیت «دریافت‌شده» ثبت شد و هنوز در پاسخ‌های کاربران استفاده نمی‌شود.'
     : params?.reviewed === '1' ? 'وضعیت بازبینی دانش ذخیره شد.'
       : params?.sourceAdded === '1' ? 'منبع جدید به دانش متصل شد.'
       : params?.conflictAdded === '1' ? 'تعارض بین دو ورودی ثبت شد و دانش‌های تأییدشده غیرفعال شدند.'
+        : params?.conflictResolved === '1' ? 'نتیجه بررسی تعارض ثبت شد؛ فعال‌سازی دانش‌ها نیازمند بازبینی جداگانه است.'
         : params?.error === 'source' ? 'ثبت منبع انجام نشد؛ نوع، نشانی و میزان اعتبار را بررسی کنید.'
           : params?.error === 'conflict' ? 'ثبت تعارض انجام نشد؛ دو ورودی متفاوت و دلیل معتبر لازم است.'
             : params?.error === 'invalid' ? 'اطلاعات واردشده معتبر نیست؛ محدوده، شناسه و طول فیلدها را بررسی کنید.'
@@ -42,7 +44,7 @@ export default async function CentralKnowledgePage({ searchParams }) {
       </header>
 
       {notice && <div className={params?.created === '1' || params?.reviewed === '1' ? 'intelligence-notice is-success' : 'intelligence-notice'} role="status">{notice}</div>}
-      {error && <div className="intelligence-notice">فهرست دانش به‌طور کامل بارگذاری نشد.</div>}
+      {(error || conflictError) && <div className="intelligence-notice">بخشی از فهرست دانش یا تعارض‌ها بارگذاری نشد.</div>}
 
       <section className="intelligence-section">
         <div className="intelligence-section-heading"><div><span className="eyebrow">KNOWLEDGE INTAKE</span><h2>ثبت دانش جدید</h2></div></div>
@@ -122,6 +124,29 @@ export default async function CentralKnowledgePage({ searchParams }) {
             <span className={item.knowledge_status === 'approved' ? 'intelligence-state is-enabled' : item.knowledge_status === 'received' ? 'intelligence-state is-pending' : 'intelligence-state'}>{statusLabels[item.knowledge_status] ?? item.knowledge_status}</span>
           </article>
         ))}
+      </section>
+      <section className="intelligence-section">
+        <div className="intelligence-section-heading"><div><span className="eyebrow">CONFLICT REGISTER</span><h2>دفتر تعارض‌ها</h2></div><span className="intelligence-muted">{(conflicts ?? []).length} مورد اخیر</span></div>
+        {(conflicts ?? []).length === 0 ? <p className="intelligence-empty">تعارض ثبت‌شده‌ای وجود ندارد.</p> : (conflicts ?? []).map((conflict) => {
+          const left = (memories ?? []).find((item) => item.id === conflict.memory_id);
+          const right = (memories ?? []).find((item) => item.id === conflict.conflicting_memory_id);
+          return <article className="intelligence-list-row" key={conflict.id}>
+            <div>
+              <strong>{left?.title ?? 'ورودی دانش'} ↔ {right?.title ?? 'ورودی مقایسه‌ای'}</strong>
+              <small>{conflict.status} · {new Date(conflict.created_at).toLocaleString('fa-IR')}</small>
+              <p className="intelligence-task-result">{conflict.reason}</p>
+              {conflict.resolution_note ? <small>نتیجه: {conflict.resolution_note}</small> : null}
+              {conflict.status === 'open' ? <form action={resolveKnowledgeConflict} className="admin-actions">
+                <input type="hidden" name="conflict_id" value={conflict.id} />
+                <label>یادداشت نتیجه<input name="resolution_note" maxLength={2000} /></label>
+                <button name="status" value="resolved_same" className="secondary-button">یکسان / تکراری</button>
+                <button name="status" value="resolved_distinct" className="secondary-button">متفاوت / بدون تعارض</button>
+                <button name="status" value="dismissed" className="secondary-button">رد گزارش تعارض</button>
+              </form> : null}
+            </div>
+            <span className="intelligence-state">{conflict.status}</span>
+          </article>;
+        })}
       </section>
       <footer className="intelligence-footer"><strong>حاکمیت دانش</strong><p>این نسخه فقط برای مدیر کل قابل مدیریت است. دسترسی کاربران و سازمان‌ها و نسخه‌بندی/تشخیص تعارض چندمنبعی در مراحل بعدی تکمیل می‌شود.</p></footer>
     </main>
