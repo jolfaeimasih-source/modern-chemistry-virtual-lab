@@ -81,3 +81,52 @@ export async function reviewKnowledgeMemory(formData) {
   revalidatePath('/admin/intelligence');
   redirect('/admin/intelligence/knowledge?reviewed=1');
 }
+
+export async function attachKnowledgeSource(formData) {
+  await requireRole(['admin']);
+  const memoryId = String(formData.get('memory_id') ?? '').trim();
+  const sourceType = String(formData.get('source_type') ?? '').trim();
+  const sourceReference = String(formData.get('source_reference') ?? '').trim();
+  const sourceTitle = String(formData.get('source_title') ?? '').trim() || null;
+  const excerpt = String(formData.get('excerpt') ?? '').trim() || null;
+  const reliabilityText = String(formData.get('reliability') ?? '').trim();
+  const reliability = reliabilityText ? Number(reliabilityText) : null;
+  if (!uuidPattern.test(memoryId) || sourceType.length < 2 || sourceType.length > 80
+      || !sourceReference || sourceReference.length > 2000
+      || (reliability !== null && (!Number.isFinite(reliability) || reliability < 0 || reliability > 1))) {
+    redirect('/admin/intelligence/knowledge?error=source');
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('admin_attach_ai_memory_source', {
+    p_memory_id: memoryId, p_source_type: sourceType, p_source_reference: sourceReference,
+    p_source_title: sourceTitle, p_excerpt: excerpt, p_reliability: reliability,
+    p_accessed_at: new Date().toISOString(),
+  });
+  if (error) {
+    console.error('Central knowledge source attach failed:', error.code || 'unknown');
+    redirect('/admin/intelligence/knowledge?error=source');
+  }
+  revalidatePath('/admin/intelligence/knowledge');
+  redirect('/admin/intelligence/knowledge?sourceAdded=1');
+}
+
+export async function recordKnowledgeConflict(formData) {
+  await requireRole(['admin']);
+  const memoryId = String(formData.get('memory_id') ?? '').trim();
+  const conflictingMemoryId = String(formData.get('conflicting_memory_id') ?? '').trim();
+  const reason = String(formData.get('reason') ?? '').trim();
+  if (!uuidPattern.test(memoryId) || !uuidPattern.test(conflictingMemoryId)
+      || memoryId === conflictingMemoryId || reason.length < 2 || reason.length > 2000) {
+    redirect('/admin/intelligence/knowledge?error=conflict');
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('admin_record_ai_memory_conflict', {
+    p_memory_id: memoryId, p_conflicting_memory_id: conflictingMemoryId, p_reason: reason,
+  });
+  if (error) {
+    console.error('Central knowledge conflict record failed:', error.code || 'unknown');
+    redirect('/admin/intelligence/knowledge?error=conflict');
+  }
+  revalidatePath('/admin/intelligence/knowledge');
+  redirect('/admin/intelligence/knowledge?conflictAdded=1');
+}
