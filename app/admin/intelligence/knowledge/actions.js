@@ -130,3 +130,23 @@ export async function recordKnowledgeConflict(formData) {
   revalidatePath('/admin/intelligence/knowledge');
   redirect('/admin/intelligence/knowledge?conflictAdded=1');
 }
+
+export async function resolveKnowledgeConflict(formData) {
+  await requireRole(['admin']);
+  const conflictId = String(formData.get('conflict_id') ?? '').trim();
+  const status = String(formData.get('status') ?? '').trim();
+  const note = String(formData.get('resolution_note') ?? '').trim().slice(0, 2000);
+  if (!uuidPattern.test(conflictId) || !['resolved_same', 'resolved_distinct', 'dismissed'].includes(status)) {
+    redirect('/admin/intelligence/knowledge?error=conflict');
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('admin_resolve_ai_memory_conflict', {
+    p_conflict_id: conflictId, p_status: status, p_resolution_note: note || null,
+  });
+  if (error) {
+    console.error('Central knowledge conflict resolution failed:', error.code || 'unknown');
+    redirect('/admin/intelligence/knowledge?error=conflict');
+  }
+  revalidatePath('/admin/intelligence/knowledge');
+  redirect('/admin/intelligence/knowledge?conflictResolved=1');
+}
