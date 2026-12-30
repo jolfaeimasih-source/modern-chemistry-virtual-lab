@@ -54,7 +54,7 @@ export default async function CentralKnowledgePage({ searchParams }) {
           <label>شناسه سازمان (فقط برای دانش سازمانی)
             <select name="organization_id" defaultValue="">
               <option value="">انتخاب سازمان</option>
-              {(organizations ?? []).map((org) => <option key={org.id} value={org.id}>{org.name} · {org.id}</option>)}
+              {(organizations ?? []).map((org) => <option key={org.id} value={org.id}>{org.display_name} · {org.id}</option>)}
             </select>
           </label>
           <label>شناسه کاربر (فقط برای دانش شخصی)<input name="user_id" placeholder="UUID حساب کاربر" /></label>
