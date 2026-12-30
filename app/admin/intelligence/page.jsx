@@ -90,6 +90,7 @@ export default async function IntelligencePage({ searchParams }) {
         <span className="eyebrow">MODERN SHIMI · CENTRAL INTELLIGENCE</span>
         <h1>مرکز کنترل هوش مرکزی</h1>
         <p>خوش آمدید، {claims.email}. وضعیت عامل‌ها، وظایف، تحقیقات و تأییدهای مدیریتی در این بخش نمایش داده می‌شود.</p>
+        <a href="/admin/intelligence/knowledge" className="button-primary">ورود به کتابخانه دانش مرکزی</a>
       </header>
       <section className="intelligence-policy-grid">
         <article className="intelligence-policy-card"><span>سطح استقلال</span><strong>خودکارِ تحت نظارت</strong><p>تحقیق، تحلیل و برنامه‌ریزی خودکار؛ عملیات مهم فقط پس از تأیید مدیر مجاز.</p></article>
