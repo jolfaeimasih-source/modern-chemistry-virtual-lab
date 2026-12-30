@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireRole } from '../../../../lib/auth/guards';
 import { createClient } from '../../../../lib/supabase/server';
-import { createKnowledgeMemory, reviewKnowledgeMemory } from './actions';
+import { createKnowledgeMemory, reviewKnowledgeMemory, attachKnowledgeSource, recordKnowledgeConflict } from './actions';
 
 const statusLabels = {
   received: 'دریافت‌شده',
@@ -18,14 +18,18 @@ export default async function CentralKnowledgePage({ searchParams }) {
   const supabase = await createClient();
   const [{ data: memories, error }, { data: organizations }] = await Promise.all([
     supabase.from('ai_memory')
-      .select('id,memory_scope,organization_id,user_id,memory_type,title,content,language_code,tags,source_type,source_reference,confidence,knowledge_status,review_note,created_at,updated_at')
+      .select('id,memory_scope,organization_id,user_id,memory_type,title,content,language_code,tags,source_type,source_reference,confidence,knowledge_status,review_note,created_at,updated_at,ai_memory_sources(id,source_type,source_reference,source_title,reliability,created_at),ai_memory_versions(version_number,change_kind,created_at)')
       .order('updated_at', { ascending: false }).limit(50),
-    supabase.from('organizations').select('id,name').order('name').limit(100),
+    supabase.from('organizations').select('id,display_name').order('display_name').limit(100),
   ]);
 
   const notice = params?.created === '1' ? 'دانش جدید با وضعیت «دریافت‌شده» ثبت شد و هنوز در پاسخ‌های کاربران استفاده نمی‌شود.'
     : params?.reviewed === '1' ? 'وضعیت بازبینی دانش ذخیره شد.'
-      : params?.error === 'invalid' ? 'اطلاعات واردشده معتبر نیست؛ محدوده، شناسه و طول فیلدها را بررسی کنید.'
+      : params?.sourceAdded === '1' ? 'منبع جدید به دانش متصل شد.'
+      : params?.conflictAdded === '1' ? 'تعارض بین دو ورودی ثبت شد و دانش‌های تأییدشده غیرفعال شدند.'
+        : params?.error === 'source' ? 'ثبت منبع انجام نشد؛ نوع، نشانی و میزان اعتبار را بررسی کنید.'
+          : params?.error === 'conflict' ? 'ثبت تعارض انجام نشد؛ دو ورودی متفاوت و دلیل معتبر لازم است.'
+            : params?.error === 'invalid' ? 'اطلاعات واردشده معتبر نیست؛ محدوده، شناسه و طول فیلدها را بررسی کنید.'
         : params?.error ? 'ذخیره یا بازبینی انجام نشد؛ دسترسی و خطای ثبت را بررسی کنید.' : null;
 
   return (
@@ -79,8 +83,31 @@ export default async function CentralKnowledgePage({ searchParams }) {
               <small>{scopeLabels[item.memory_scope] ?? item.memory_scope} · {item.memory_type} · {item.language_code} · {new Date(item.created_at).toLocaleString('fa-IR')}</small>
               <p className="intelligence-task-result">{item.content}</p>
               {item.tags?.length ? <small>برچسب‌ها: {item.tags.join('، ')}</small> : null}
-              {item.source_reference ? <small>منبع: {item.source_type || 'نامشخص'} · {item.source_reference}</small> : null}
+              {item.source_reference ? <small>منبع اولیه: {item.source_type || 'نامشخص'} · {item.source_reference}</small> : null}
+              <small>نسخه‌ها: {item.ai_memory_versions?.length ?? 0} · منابع تکمیلی: {item.ai_memory_sources?.length ?? 0}</small>
+              {(item.ai_memory_sources ?? []).map((source) => <small key={source.id}>منبع: {source.source_title || source.source_type} · {source.source_reference}{source.reliability !== null ? ` · اعتبار ${source.reliability}` : ''}</small>)}
               {item.review_note ? <small>یادداشت بازبینی: {item.review_note}</small> : null}
+              <details>
+                <summary>افزودن منبع مستقل</summary>
+                <form action={attachKnowledgeSource} className="admin-actions">
+                  <input type="hidden" name="memory_id" value={item.id} />
+                  <label>نوع منبع<input name="source_type" required maxLength={80} placeholder="paper / official_database / manual" /></label>
+                  <label>نشانی یا شناسه منبع<input name="source_reference" required maxLength={2000} /></label>
+                  <label>عنوان منبع<input name="source_title" maxLength={500} /></label>
+                  <label>اعتبار منبع (۰ تا ۱)<input name="reliability" type="number" min="0" max="1" step="0.001" /></label>
+                  <label>گزیده مرتبط<textarea name="excerpt" rows={2} maxLength={4000} /></label>
+                  <button type="submit" className="secondary-button">اتصال منبع</button>
+                </form>
+              </details>
+              {(memories ?? []).length > 1 ? <details>
+                <summary>ثبت تعارض با ورودی دیگر</summary>
+                <form action={recordKnowledgeConflict} className="admin-actions">
+                  <input type="hidden" name="memory_id" value={item.id} />
+                  <label>ورودی مقایسه‌ای<select name="conflicting_memory_id" required defaultValue=""><option value="" disabled>انتخاب ورودی</option>{(memories ?? []).filter((candidate) => candidate.id !== item.id).map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.title}</option>)}</select></label>
+                  <label>دلیل تعارض<input name="reason" required maxLength={2000} /></label>
+                  <button type="submit" className="secondary-button">ثبت تعارض و توقف انتشار</button>
+                </form>
+              </details> : null}
               {['received','under_review','conflicting'].includes(item.knowledge_status) ? (
                 <form action={reviewKnowledgeMemory} className="admin-actions" style={{ marginTop: 10 }}>
                   <input type="hidden" name="memory_id" value={item.id} />
