@@ -49,7 +49,7 @@ function buildTaskPrompt(task) {
       `محدوده موردنظر: ${String(payload.memory_scope || 'global')}`,
       'متن منبع:',
       String(payload.raw_text || '').slice(0, 16000),
-    ].join('\\n').slice(0, 18000);
+    ].join('\n').slice(0, 18000);
   }
   return [
     `نوع وظیفه: ${String(task.task_type || '').slice(0, 80)}`,
