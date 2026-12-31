@@ -20,7 +20,7 @@ grant execute on function private.is_global_admin() to authenticated;
 drop policy "Global admins can read AI memory" on public.ai_memory;
 create policy "Global admins can read AI memory"
 on public.ai_memory for select to authenticated
-using (private.is_global_admin());
+using (private.is_global_admin());;
 
 CREATE OR REPLACE FUNCTION public.admin_attach_ai_memory_source(p_memory_id uuid, p_source_type text, p_source_reference text, p_source_title text DEFAULT NULL::text, p_excerpt text DEFAULT NULL::text, p_reliability numeric DEFAULT NULL::numeric, p_accessed_at timestamp with time zone DEFAULT NULL::timestamp with time zone)
  RETURNS uuid
@@ -47,7 +47,7 @@ begin
  return new_source_id;
 end;
 $function$
-
+;
 
 CREATE OR REPLACE FUNCTION public.admin_create_ai_memory(p_memory_scope text, p_organization_id uuid, p_user_id uuid, p_memory_type text, p_title text, p_content text, p_language_code text DEFAULT 'fa'::text, p_tags text[] DEFAULT '{}'::text[], p_source_type text DEFAULT NULL::text, p_source_reference text DEFAULT NULL::text, p_confidence numeric DEFAULT NULL::numeric)
  RETURNS uuid
@@ -112,7 +112,7 @@ begin
   return new_memory_id;
 end;
 $function$
-
+;
 
 CREATE OR REPLACE FUNCTION public.admin_record_ai_memory_conflict(p_memory_id uuid, p_conflicting_memory_id uuid, p_reason text)
  RETURNS uuid
@@ -143,7 +143,7 @@ begin
  return conflict_id;
 end;
 $function$
-
+;
 
 CREATE OR REPLACE FUNCTION public.admin_resolve_ai_memory_conflict(p_conflict_id uuid, p_status text, p_resolution_note text DEFAULT NULL::text)
  RETURNS uuid
@@ -168,7 +168,7 @@ begin
  return resolved_id;
 end;
 $function$
-
+;
 
 CREATE OR REPLACE FUNCTION public.admin_review_ai_memory(p_memory_id uuid, p_knowledge_status text, p_review_note text DEFAULT NULL::text)
  RETURNS uuid
