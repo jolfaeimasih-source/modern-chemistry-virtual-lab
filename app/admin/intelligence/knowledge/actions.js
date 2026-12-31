@@ -256,6 +256,9 @@ export async function importKnowledgeCurationResult(formData) {
     p_confidence: confidence,
   });
   if (createError || !memoryId) {
+    if (createError?.code === '23505') {
+      redirect('/admin/intelligence/knowledge?alreadyImported=1');
+    }
     console.error('Qwen knowledge draft import failed:', createError?.code || 'unknown');
     redirect('/admin/intelligence/knowledge?error=curation');
   }
