@@ -24,7 +24,7 @@ select ok(
 );
 select is(
   (select count(*)::integer from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-   where n.nspname='public'
+   where n.nspname='private'
      and p.proname in ('admin_attach_ai_memory_source','admin_create_ai_memory',
        'admin_record_ai_memory_conflict','admin_resolve_ai_memory_conflict','admin_review_ai_memory')
      and position('private.is_global_admin' in pg_get_functiondef(p.oid)) > 0),
