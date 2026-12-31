@@ -203,5 +203,4 @@ begin
   );
   return reviewed_memory_id;
 end;
-$function$
-
+$function$;
