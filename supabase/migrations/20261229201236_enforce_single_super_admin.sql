@@ -1,5 +1,7 @@
 -- Enforce one canonical global administrator for the application.
 -- The designated account keeps the admin role; all other current admin claims are demoted.
+-- Clean local CI databases may not contain an Auth user yet; in that case the
+-- bootstrap trigger below enforces the rule when users are created.
 do $$
 declare
   canonical_admin_id uuid;
@@ -9,22 +11,22 @@ begin
   where lower(email) = 'jolfaeimasih@gmail.com'
   for update;
 
-  if canonical_admin_id is null then
-    raise exception 'Canonical administrator account jolfaeimasih@gmail.com was not found';
+  if canonical_admin_id is not null then
+    update auth.users
+    set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb)
+          || jsonb_build_object('role', 'admin'),
+        updated_at = now()
+    where id = canonical_admin_id;
+
+    update auth.users
+    set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb)
+          || jsonb_build_object('role', 'student'),
+        updated_at = now()
+    where id <> canonical_admin_id
+      and coalesce(raw_app_meta_data ->> 'role', '') = 'admin';
+  else
+    raise notice 'Canonical administrator is not seeded; bootstrap trigger will enforce the administrator rule when Auth users are created.';
   end if;
-
-  update auth.users
-  set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb)
-        || jsonb_build_object('role', 'admin'),
-      updated_at = now()
-  where id = canonical_admin_id;
-
-  update auth.users
-  set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb)
-        || jsonb_build_object('role', 'student'),
-      updated_at = now()
-  where id <> canonical_admin_id
-    and coalesce(raw_app_meta_data ->> 'role', '') = 'admin';
 end;
 $$;
 
