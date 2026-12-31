@@ -150,3 +150,135 @@ export async function resolveKnowledgeConflict(formData) {
   revalidatePath('/admin/intelligence/knowledge');
   redirect('/admin/intelligence/knowledge?conflictResolved=1');
 }
+
+export async function enqueueKnowledgeCurationTask(formData) {
+  await requireRole(['admin']);
+  const scope = String(formData.get('memory_scope') ?? 'global');
+  const organizationId = String(formData.get('organization_id') ?? '').trim() || null;
+  const userId = String(formData.get('user_id') ?? '').trim() || null;
+  const sourceType = String(formData.get('source_type') ?? '').trim();
+  const sourceReference = String(formData.get('source_reference') ?? '').trim();
+  const sourceTitle = String(formData.get('source_title') ?? '').trim().slice(0, 300);
+  const rawText = String(formData.get('raw_text') ?? '').trim();
+  if (!['global','organization','user'].includes(scope)
+      || (scope === 'global' && (organizationId || userId))
+      || (scope === 'organization' && (!organizationId || !uuidPattern.test(organizationId) || userId))
+      || (scope === 'user' && (!userId || !uuidPattern.test(userId) || organizationId))
+      || sourceType.length < 2 || sourceType.length > 80
+      || sourceReference.length < 2 || sourceReference.length > 2000
+      || rawText.length < 20 || rawText.length > 16000) {
+    redirect('/admin/intelligence/knowledge?error=curation');
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('enqueue_ai_task', {
+    task_type: 'knowledge_curation',
+    task_title: 'ساخت پیش‌نویس دانش از منبع ورودی',
+    task_description: 'متن منبع را با Qwen ساختاربندی کن. خروجی فقط پیش‌نویس است و باید پیش از انتشار توسط مدیر بازبینی شود.',
+    target_agent: 'scientific_intelligence',
+    task_priority: 3,
+    task_input: {
+      memory_scope: scope,
+      organization_id: organizationId,
+      user_id: userId,
+      source_type: sourceType,
+      source_reference: sourceReference,
+      source_title: sourceTitle || null,
+      raw_text: rawText,
+      require_human_review: true,
+      publish_automatically: false,
+    },
+  });
+  if (error) {
+    console.error('Knowledge curation task enqueue failed:', error.code || 'unknown');
+    redirect('/admin/intelligence/knowledge?error=curation');
+  }
+  revalidatePath('/admin/intelligence/knowledge');
+  revalidatePath('/admin/intelligence');
+  redirect('/admin/intelligence/knowledge?curationQueued=1');
+}
+
+export async function importKnowledgeCurationResult(formData) {
+  await requireRole(['admin']);
+  const taskId = String(formData.get('task_id') ?? '').trim();
+  if (!uuidPattern.test(taskId)) redirect('/admin/intelligence/knowledge?error=curation');
+  const supabase = await createClient();
+  const { data: task, error: taskError } = await supabase
+    .from('ai_tasks')
+    .select('id,task_type,status,input_payload,result_payload')
+    .eq('id', taskId)
+    .maybeSingle();
+  if (taskError || !task || task.task_type !== 'knowledge_curation' || task.status !== 'succeeded') {
+    redirect('/admin/intelligence/knowledge?error=curation');
+  }
+  const input = task.input_payload || {};
+  const resultText = task.result_payload?.text;
+  let parsed = null;
+  try {
+    const first = String(resultText || '').indexOf('{');
+    const last = String(resultText || '').lastIndexOf('}');
+    if (first >= 0 && last > first) parsed = JSON.parse(String(resultText).slice(first, last + 1));
+  } catch { parsed = null; }
+  const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+  const title = clean(parsed?.title, 200);
+  const content = clean(parsed?.content, 20000);
+  const memoryType = clean(parsed?.memory_type, 80);
+  const languageCode = clean(parsed?.language_code || 'fa', 8);
+  const tags = Array.isArray(parsed?.tags) ? parsed.tags.map((tag) => clean(tag, 48)).filter(Boolean).slice(0, 30) : [];
+  const confidence = Number(parsed?.confidence);
+  if (title.length < 2 || !content || memoryType.length < 2
+      || !/^[a-z]{2}(-[A-Z]{2})?$/.test(languageCode)
+      || !Number.isFinite(confidence) || confidence < 0 || confidence > 1
+      || !['global','organization','user'].includes(input.memory_scope)
+      || (input.memory_scope === 'organization' && !uuidPattern.test(String(input.organization_id || '')))
+      || (input.memory_scope === 'user' && !uuidPattern.test(String(input.user_id || '')))) {
+    redirect('/admin/intelligence/knowledge?error=curation');
+  }
+
+  const provenanceReference = `ai_task:${taskId}`;
+  const { data: existing, error: duplicateError } = await supabase
+    .from('ai_memory').select('id').eq('source_type', 'qwen_knowledge_curation')
+    .eq('source_reference', provenanceReference).maybeSingle();
+  if (duplicateError) redirect('/admin/intelligence/knowledge?error=curation');
+  if (existing?.id) redirect('/admin/intelligence/knowledge?alreadyImported=1');
+
+  const { data: memoryId, error: createError } = await supabase.rpc('admin_create_ai_memory', {
+    p_memory_scope: input.memory_scope,
+    p_organization_id: input.memory_scope === 'organization' ? input.organization_id : null,
+    p_user_id: input.memory_scope === 'user' ? input.user_id : null,
+    p_memory_type: memoryType,
+    p_title: title,
+    p_content: content,
+    p_language_code: languageCode,
+    p_tags: tags,
+    p_source_type: 'qwen_knowledge_curation',
+    p_source_reference: provenanceReference,
+    p_confidence: confidence,
+  });
+  if (createError || !memoryId) {
+    console.error('Qwen knowledge draft import failed:', createError?.code || 'unknown');
+    redirect('/admin/intelligence/knowledge?error=curation');
+  }
+
+  const sourceReference = clean(input.source_reference, 2000);
+  const sourceType = clean(input.source_type, 80);
+  if (sourceReference && sourceType.length >= 2) {
+    const { error: sourceError } = await supabase.rpc('admin_attach_ai_memory_source', {
+      p_memory_id: memoryId,
+      p_source_type: sourceType,
+      p_source_reference: sourceReference,
+      p_source_title: clean(input.source_title, 500) || clean(parsed?.source_title, 500) || null,
+      p_excerpt: clean(parsed?.source_excerpt, 4000) || null,
+      p_reliability: Number.isFinite(confidence) ? confidence : null,
+      p_accessed_at: new Date().toISOString(),
+    });
+    if (sourceError) {
+      console.error('Qwen source attachment failed:', sourceError.code || 'unknown');
+      redirect('/admin/intelligence/knowledge?importedWithoutSource=1');
+    }
+  }
+  revalidatePath('/admin/intelligence/knowledge');
+  revalidatePath('/admin/intelligence');
+  redirect('/admin/intelligence/knowledge?curationImported=1');
+}
+
